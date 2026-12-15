@@ -30,7 +30,7 @@ export function QuestionStepExample() {
                 <Button size="sm" icon={Layers}>Dimensões</Button>
               </div>
             </Card>
-            <PracticeCard practice={practice} position="prática 4 de 9" headingLevel={1} />
+            <PracticeCard practice={practice} position="prática 4 de 9" headingLevel={1} legalRefs={['ENIA Meta 4.1']} />
             <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
               <legend className="mg-field-label" style={{ marginBottom: 12 }}>Em que grau a prática está implementada?</legend>
               <RadioGroup label="Escala NPLF" columns={['repeat(4,1fr)', 'repeat(2,1fr)', '1fr']} onKeyNav={move}>

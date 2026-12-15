@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Calculator, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { DIMENSIONS, LIST_PRACTICES, DimensionId } from '@mmgia/shared/types';
 import { DIMENSION_WEIGHTS, getMaturityLevel } from '@mmgia/shared/scoring';
+import { formatLegalRef, useLegalRefs } from '@mmgia/shared/legalRefsApi';
 import {
   Banner,
   Card,
@@ -65,6 +66,7 @@ const FOUNDATION_GROUPS: { title: string; items: string[] }[] = [
 export default function Methodology() {
   const [activeSection, setActiveSection] = useState('niveis');
   const [expandedDim, setExpandedDim] = useState<DimensionId | null>('gov');
+  const legalRefs = useLegalRefs();
 
   const handleMenuClick = (id: string) => {
     setActiveSection(id);
@@ -127,7 +129,7 @@ export default function Methodology() {
                     <CheckCircle2 className="mg-ico mg-ico-sm" aria-hidden="true" style={{ color: 'var(--status-good)', flexShrink: 0, marginTop: 2 }} />
                     <div>
                       <p className="mg-title">Com base legal</p>
-                      <p className="mg-small mg-muted" style={{ marginTop: 2 }}>Práticas relacionadas, quando cabível, a LGPD, ISO/IEC 42001 e AI Act da União Europeia.</p>
+                      <p className="mg-small mg-muted" style={{ marginTop: 2 }}>Práticas relacionadas, quando cabível, a normas como LGPD, ISO/IEC 42001 e ENIA.</p>
                     </div>
                   </div>
                 </div>
@@ -178,7 +180,17 @@ export default function Methodology() {
                       <div key={p.id} className="mg-acc-item" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
                         <div className="mg-row" style={{ justifyContent: 'space-between' }}>
                           <span className="mg-code">Prática {p.id} · nível {p.level}</span>
-                          {p.legalReference && <LegalBadge>{p.legalReference}</LegalBadge>}
+                          {(legalRefs[p.id] ?? []).length > 0 && (
+                            <span className="mg-row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                              {(legalRefs[p.id] ?? []).map((ref) => (
+                                <span key={formatLegalRef(ref)} title={ref.descricao || undefined}>
+                                  {ref.url
+                                    ? <a href={ref.url} target="_blank" rel="noreferrer noopener"><LegalBadge>{formatLegalRef(ref)}</LegalBadge></a>
+                                    : <LegalBadge>{formatLegalRef(ref)}</LegalBadge>}
+                                </span>
+                              ))}
+                            </span>
+                          )}
                         </div>
                         <p className="mg-title" style={{ marginTop: 6 }}>{p.name}</p>
                         <p className="mg-small mg-muted" style={{ marginTop: 4 }}>{p.description}</p>

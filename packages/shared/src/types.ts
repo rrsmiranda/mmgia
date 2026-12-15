@@ -30,7 +30,8 @@ export interface Practice {
   whatToDo: string;
   evidence: string;
   level: number;
-  legalReference?: string;
+  // Referência legal não mora mais aqui: vem de public.legal_refs (ver lib/legalRefsApi.ts
+  // e infra/supabase/migrations/011_seed_legal_refs.sql), editável no admin.
 }
 
 export type ScoreLevel = 'N' | 'P' | 'L' | 'F';
@@ -102,8 +103,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'Existe uma lista ou um registro, ainda que informal, das principais obrigações legais relacionadas à IA.',
     whatToDo: 'Levante e registre, ainda que informalmente, as principais obrigações legais relacionadas à IA.',
     evidence: 'E-mails, atas de reunião ou documentos de projeto que mencionem a LGPD ou outras regulamentações pertinentes.',
-    level: 1,
-    legalReference: 'LGPD Art. 6º'
+    level: 1
   },
   {
     id: '1.2',
@@ -113,8 +113,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'A organização possui uma política formalizada e aprovada pela gestão com diretrizes e princípios éticos para o uso aceitável de IA.',
     whatToDo: 'Formalize e leve à aprovação da gestão uma política com diretrizes e princípios éticos para o uso aceitável de IA.',
     evidence: 'Documento formal da "Política de Uso de Inteligência Artificial", com data de aprovação e responsável.',
-    level: 2,
-    legalReference: 'ISO/IEC 42001 Cl. 5.2'
+    level: 2
   },
   {
     id: '1.3',
@@ -124,8 +123,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'O papel de supervisão das iniciativas de IA é atribuído a um indivíduo ou a um grupo, e essa atribuição é comunicada às equipes.',
     whatToDo: 'Atribua o papel de supervisão das iniciativas de IA a um indivíduo ou grupo, e comunique essa atribuição às equipes.',
     evidence: 'E-mail de designação, menção em ata de reunião ou descrição de papel em um documento de projeto.',
-    level: 2,
-    legalReference: 'ISO/IEC 42001 Cl. 5.3'
+    level: 2
   },
   {
     id: '1.4',
@@ -135,8 +133,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'Existe um comitê formalmente instituído, de composição multissetorial, com mandato e responsabilidades documentados, para a governança de IA.',
     whatToDo: 'Institua formalmente um comitê de governança de IA de composição multissetorial, com mandato e responsabilidades documentados.',
     evidence: 'Termo de Abertura ou Regimento Interno do Comitê de IA; atas das reuniões realizadas.',
-    level: 3,
-    legalReference: 'ENIA Meta 4.1'
+    level: 3
   },
   {
     id: '1.5',
@@ -146,8 +143,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'O processo de gestão de riscos de IA está documentado, baseado em um framework reconhecido e aplicado de forma consistente em projetos relevantes.',
     whatToDo: 'Documente um processo de gestão de riscos de IA baseado em um framework reconhecido e aplique-o de forma consistente nos projetos relevantes.',
     evidence: 'Documento de processo de gestão de riscos de IA; registros de riscos de projetos-piloto.',
-    level: 3,
-    legalReference: 'ISO/IEC 23894'
+    level: 3
   },
   {
     id: '1.6',
@@ -157,8 +153,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'A organização mede, reporta e utiliza indicadores-chave de desempenho (KPIs) para avaliar a eficácia da governança de IA.',
     whatToDo: 'Defina, meça e reporte indicadores-chave de desempenho (KPIs) para avaliar a eficácia da governança de IA.',
     evidence: 'Painéis (dashboards) com os KPIs de governança; relatórios de análise de desempenho apresentados ao Comitê de IA.',
-    level: 4,
-    legalReference: 'ISO/IEC 42001 Cl. 9.1'
+    level: 4
   },
   {
     id: '1.7',
@@ -168,8 +163,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'Existe um plano anual de auditoria que abrange sistemas de IA, incluindo a emissão de relatórios e o tratamento de não conformidades.',
     whatToDo: 'Elabore um plano anual de auditoria que abranja os sistemas de IA, com emissão de relatórios e tratamento das não conformidades encontradas.',
     evidence: 'Plano de Auditoria Interna; relatórios de auditoria de sistemas de IA; planos de ação para correção de achados.',
-    level: 4,
-    legalReference: 'ISO/IEC 42001 Cl. 9.2'
+    level: 4
   },
   {
     id: '1.8',
@@ -179,8 +173,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'Existem processos formais para revisar e refinar, de forma proativa, as políticas e controles de governança de IA, com base em análise de dados e KPIs.',
     whatToDo: 'Formalize processos para revisar e refinar proativamente as políticas e controles de governança de IA, com base em análise de dados e KPIs.',
     evidence: 'Atas de reuniões de melhoria contínua; registros de mudanças nos processos de governança com justificativa baseada em dados.',
-    level: 5,
-    legalReference: 'ISO/IEC 42001 Cl. 10'
+    level: 5
   },
   {
     id: '1.9',
@@ -190,8 +183,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'A organização demonstra participação ativa e contribuições relevantes para o desenvolvimento de normas e regulamentos de IA no setor.',
     whatToDo: 'Participe ativamente e contribua para o desenvolvimento de normas e regulamentos de IA no setor.',
     evidence: 'Registros de participação em consultas públicas; apresentações em eventos do setor; publicação de white papers sobre governança de IA.',
-    level: 5,
-    legalReference: 'ENIA Pilar 3'
+    level: 5
   },
 
   // DIMENSÃO 2 — DESENVOLVIMENTO TECNOLÓGICO, PESQUISA E INOVAÇÃO (tec)
@@ -223,8 +215,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'O ciclo de vida de desenvolvimento de modelos de machine learning está documentado e inclui a coleta de dados, o treinamento e o teste.',
     whatToDo: 'Documente o ciclo de vida de desenvolvimento dos modelos de machine learning, incluindo coleta de dados, treinamento e teste.',
     evidence: 'Documento que descreve as fases do ciclo de vida; templates de projeto que as incluem.',
-    level: 2,
-    legalReference: 'ISO/IEC 42001 Cl. 8.1'
+    level: 2
   },
   {
     id: '2.4',
@@ -244,8 +235,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'Há um processo documentado de gestão de portfólio e um registro centralizado para propor, avaliar e priorizar iniciativas de IA.',
     whatToDo: 'Documente um processo de gestão de portfólio e mantenha um registro centralizado para propor, avaliar e priorizar as iniciativas de IA.',
     evidence: 'Documento do processo de gestão de portfólio; ferramenta ou planilha que contém o portfólio de projetos de IA.',
-    level: 3,
-    legalReference: 'ISO/IEC 38507'
+    level: 3
   },
   {
     id: '2.6',
@@ -285,8 +275,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'A organização possui histórico ativo de pesquisa aplicada, de geração de propriedade intelectual, de publicações e de patentes em IA.',
     whatToDo: 'Conduza pesquisa aplicada em IA de forma contínua, gerando propriedade intelectual, publicações e patentes.',
     evidence: 'Registros de patentes; acordos de cooperação em pesquisa com universidades.',
-    level: 5,
-    legalReference: 'Lei de Inovação Art. 9º'
+    level: 5
   },
 
   // DIMENSÃO 3 — SEGURANÇA, CONFIANÇA E PROTEÇÃO DA SOCIEDADE (seg)
@@ -298,8 +287,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'Existem evidências e controles, ainda que rudimentares, de que o acesso aos dados brutos de treinamento/teste é restrito às equipes do projeto.',
     whatToDo: 'Implemente controles, ainda que rudimentares, que restrinjam o acesso aos dados brutos de treinamento e teste às equipes do projeto.',
     evidence: 'Logs de acesso a pastas ou bancos de dados; e-mails de solicitação ou concessão de permissões.',
-    level: 1,
-    legalReference: 'LGPD Art. 46'
+    level: 1
   },
   {
     id: '3.2',
@@ -309,8 +297,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'Os projetos de IA que tratam dados pessoais elaboram Relatórios de Impacto à Proteção de Dados (RIPD) ou realizam análises de legitimidade documentadas.',
     whatToDo: 'Elabore Relatórios de Impacto à Proteção de Dados (RIPD) ou análises de legitimidade documentadas para os projetos de IA que tratam dados pessoais.',
     evidence: 'RIPD aprovado; registros de atendimento às solicitações dos titulares de dados.',
-    level: 2,
-    legalReference: 'LGPD Art. 38'
+    level: 2
   },
   {
     id: '3.3',
@@ -320,8 +307,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'Os sistemas que utilizam IA são incluídos e testados nas varreduras de segurança de aplicações convencionais (SAST/DAST).',
     whatToDo: 'Inclua os sistemas que utilizam IA nas varreduras de segurança de aplicações convencionais (SAST/DAST) e teste-os.',
     evidence: 'Relatório de ferramenta SAST/DAST que apresenta a análise de um sistema com IA.',
-    level: 2,
-    legalReference: 'ISO/IEC 27001 Cl. A.8.12'
+    level: 2
   },
   {
     id: '3.4',
@@ -331,8 +317,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'Existe um processo documentado de Avaliação de Impacto Algorítmico, executado como pré-requisito antes de implantar sistemas de IA de alto risco.',
     whatToDo: 'Documente um processo de Avaliação de Impacto Algorítmico e execute-o como pré-requisito antes de implantar sistemas de IA de alto risco.',
     evidence: 'Documento de Avaliação de Impacto Algorítmico preenchido para um sistema específico.',
-    level: 3,
-    legalReference: 'LGPD Art. 20'
+    level: 3
   },
   {
     id: '3.5',
@@ -352,8 +337,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'A organização executa e monitora testes quantitativos (com ferramentas adequadas) para medir a resiliência dos modelos contra ataques adversários e envenenamento.',
     whatToDo: 'Execute e monitore testes quantitativos, com ferramentas adequadas, para medir a resiliência dos modelos contra ataques adversários e envenenamento de dados.',
     evidence: 'Relatórios de testes de robustez; ferramentas de teste adversário configuradas nos pipelines de CI/CD.',
-    level: 4,
-    legalReference: 'NIST AI RMF 3.4'
+    level: 4
   },
   {
     id: '3.7',
@@ -383,8 +367,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'Os canais de contestação para decisões algorítmicas são claros e o feedback recebido é analisado sistematicamente para a melhoria contínua dos modelos.',
     whatToDo: 'Mantenha canais claros de contestação para decisões algorítmicas e analise sistematicamente o feedback recebido para melhorar continuamente os modelos.',
     evidence: 'Análise de dados sobre as contestações recebidas; registros de ajustes em modelos decorrentes do feedback dos usuários.',
-    level: 5,
-    legalReference: 'LGPD Art. 20 §1º'
+    level: 5
   },
 
   // DIMENSÃO 4 — EDUCAÇÃO, CAPACITAÇÃO E CULTURA ORGANIZACIONAL (edu)
@@ -396,8 +379,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'Existem registros de que funcionários participaram, sob demanda ou de forma isolada, de cursos introdutórios ou de ferramentas de IA.',
     whatToDo: 'Registre a participação dos funcionários em cursos introdutórios ou de ferramentas de IA, ainda que sob demanda ou de forma isolada.',
     evidence: 'Lista de presença em treinamentos; certificados de conclusão de cursos.',
-    level: 1,
-    legalReference: 'ENIA Diretriz 3'
+    level: 1
   },
   {
     id: '4.2',
@@ -427,8 +409,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'O programa de capacitação em IA está estruturado e documentado com trilhas de aprendizagem contínuas definidas por função (técnicos, negócio, executivos).',
     whatToDo: 'Estruture e documente um programa de capacitação em IA com trilhas de aprendizagem contínuas definidas por função (técnicos, negócio, executivos).',
     evidence: 'Matriz de competências e treinamentos por função; conteúdo dos cursos das trilhas de aprendizagem.',
-    level: 3,
-    legalReference: 'ISO/IEC 42001 Cl. 7.2'
+    level: 3
   },
   {
     id: '4.5',
@@ -510,8 +491,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'Há uma lista de fornecedores de IA aprovados e um processo básico definido para gerenciar relacionamentos, aquisições e o acompanhamento de contratos.',
     whatToDo: 'Mantenha uma lista de fornecedores de IA aprovados e defina um processo básico para gerenciar relacionamentos, aquisições e acompanhamento de contratos.',
     evidence: 'Lista de fornecedores homologados; contratos com fornecedores de IA.',
-    level: 2,
-    legalReference: 'LGPD Art. 39'
+    level: 2
   },
   {
     id: '5.4',
@@ -521,8 +501,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'A estratégia de parceria está documentada e há acordos formais de cooperação com universidades, centros de pesquisa e startups para P&D em IA.',
     whatToDo: 'Documente a estratégia de parcerias e formalize acordos de cooperação com universidades, centros de pesquisa e startups para P&D em IA.',
     evidence: 'Acordos de cooperação técnica assinados; planos de projeto de P&D em parceria.',
-    level: 3,
-    legalReference: 'Lei de Inovação Art. 9º'
+    level: 3
   },
   {
     id: '5.5',
@@ -562,8 +541,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'A organização demonstra liderança na criação de consórcios de grande impacto, de plataformas setoriais de IA ou de padrões abertos.',
     whatToDo: 'Assuma a liderança na criação de consórcios de grande impacto, plataformas setoriais de IA ou padrões abertos.',
     evidence: 'Atas de fundação de um consórcio; publicação de um padrão aberto liderado pela organização.',
-    level: 5,
-    legalReference: 'OCDE Princípios de IA'
+    level: 5
   },
   {
     id: '5.9',
@@ -573,8 +551,7 @@ export const LIST_PRACTICES: Practice[] = [
     criterion: 'A organização é consultada formalmente por órgãos reguladores ou governamentais e participa de diálogos de alto nível sobre políticas de IA baseadas em evidências.',
     whatToDo: 'Participe de diálogos de alto nível e de consultas formais com órgãos reguladores ou governamentais sobre políticas de IA baseadas em evidências.',
     evidence: 'Registros de participação em audiências públicas; convites para reuniões com agências governamentais.',
-    level: 5,
-    legalReference: 'ENIA Pilar 3'
+    level: 5
   },
 ];
 

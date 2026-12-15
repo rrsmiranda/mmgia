@@ -68,13 +68,19 @@ export function InsightCard({ status, label, title, children }: { status: Status
 }
 
 /** Card da prática: dimensão, referência legal, código, nome, descrição, critério e evidência. */
-export function PracticeCard({ practice, position, headingLevel = 2 }: { practice: Practice; position?: string; headingLevel?: 1 | 2 | 3 }) {
+export function PracticeCard({ practice, position, headingLevel = 2, legalRefs = [] }: {
+  practice: Practice;
+  position?: string;
+  headingLevel?: 1 | 2 | 3;
+  /** Rótulos já formatados (ex.: "LGPD Art. 20") — vêm de legal_refs, ver lib/legalRefsApi.ts. */
+  legalRefs?: string[];
+}) {
   const H = (`h${headingLevel}` as 'h1' | 'h2' | 'h3');
   return (
     <Card as="article" large>
       <div className="mg-row" style={{ gap: 8, marginBottom: 20 }}>
         <DimensionBadge dimension={practice.dimensionId} />
-        {practice.legalReference && <LegalBadge>{practice.legalReference}</LegalBadge>}
+        {legalRefs.map((ref) => <LegalBadge key={ref}>{ref}</LegalBadge>)}
         <span className="mg-spacer" />
         <span className="mg-code">{practice.id}{position ? ` · ${position}` : ''} · nível {practice.level}</span>
       </div>
