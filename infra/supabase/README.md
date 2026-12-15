@@ -408,6 +408,35 @@ docker exec -i supabase-db pg_restore -U postgres -d postgres --clean --if-exist
 
 Para restaurar só os dados das avaliações: `pg_restore ... -t submissions`.
 
+### 10b. Portainer (painel do Docker da VPS)
+
+Já existia na VPS antes do MMGIA. Desde 2026-12-15 fica em
+**`https://portainer.governanca.tech`**, servido pelo mesmo Caddy do Inji
+(`/root/inji/Caddyfile`), com duas camadas de senha:
+
+1. `basic_auth` do Caddy (usuário `operador`), pedido pelo navegador antes de
+   qualquer coisa;
+2. o login do próprio Portainer (usuário `root`).
+
+O container `portainer` não publica porta nenhuma na internet (só
+`127.0.0.1:9443`); o Caddy fala com ele em `portainer:9000` pela rede
+`inji_web` (`docker network connect inji_web portainer` — sobrevive a
+reinícios, mas **recriar o container exige refazer o connect**). Registro
+DNS: `A portainer → IP da VPS`.
+
+Senha do Portainer esquecida: `docker stop portainer && docker run --rm -v
+portainer_data:/data portainer/helper-reset-password && docker start portainer`
+(o usuário admin se chama `root`). Trocar a senha do `basic_auth`: gerar o
+hash com `docker exec inji-caddy-1 caddy hash-password --plaintext '<nova>'`,
+colar no Caddyfile e `docker exec inji-caddy-1 caddy reload --config
+/etc/caddy/Caddyfile`.
+
+**Use para olhar (status, logs, recursos) e no máximo reiniciar.** Não
+recriar nem editar containers do MMGIA pelo Portainer: eles dependem do
+`docker-compose.override.yml` (portas em 127.0.0.1, `api-gw` na rede do
+Caddy), que o Portainer não conhece — recriar o `supabase-envoy` por lá
+derruba a API com 502.
+
 ### 11. Contas administrativas (pedido + aprovação)
 
 Ninguém cria conta admin pelo Studio no dia a dia: a pessoa abre
