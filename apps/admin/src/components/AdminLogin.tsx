@@ -7,13 +7,17 @@ import { useState, type FormEvent } from 'react';
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { requestAdminPasswordReset, signInAdmin, type AdminProfile } from '@mmgia/shared/adminApi';
 import { Banner, Button, Card, DsRoot, Field, Input, Page } from '@mmgia/shared/design-system';
+import AdminRequestAccess from './AdminRequestAccess';
 
 interface AdminLoginProps {
   onSuccessLogin: (profile: AdminProfile) => void;
   onCancel?: () => void;
+  /** Aviso mostrado acima do formulário (ex.: voltou do link de confirmação de e-mail). */
+  notice?: string;
 }
 
-export default function AdminLogin({ onSuccessLogin, onCancel }: AdminLoginProps) {
+export default function AdminLogin({ onSuccessLogin, onCancel, notice }: AdminLoginProps) {
+  const [requesting, setRequesting] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -85,6 +89,15 @@ export default function AdminLogin({ onSuccessLogin, onCancel }: AdminLoginProps
               <p className="mg-code" style={{ marginTop: 4, textTransform: 'uppercase' }}>Área restrita administrativa</p>
             </div>
 
+            {notice && !requesting && (
+              <div style={{ marginBottom: 16 }}>
+                <Banner tone="good" title="E-mail confirmado">{notice}</Banner>
+              </div>
+            )}
+
+            {requesting ? (
+              <AdminRequestAccess onBack={() => setRequesting(false)} />
+            ) : (
             <form onSubmit={handleSubmit} className="mg-stack" style={{ gap: 16 }} id="admin-login-form">
               <Field label="E-mail corporativo">
                 {({ id }) => (
@@ -133,7 +146,20 @@ export default function AdminLogin({ onSuccessLogin, onCancel }: AdminLoginProps
               <Button type="submit" variant="primary" fullWidth disabled={loading}>
                 {loading ? 'Autenticando...' : 'Entrar no painel admin'}
               </Button>
+
+              <p className="mg-small mg-muted" style={{ textAlign: 'center' }}>
+                Ainda não tem acesso?{' '}
+                <button
+                  type="button"
+                  className="mg-small"
+                  style={{ background: 'none', border: 0, padding: 0, color: 'var(--brand)', cursor: 'pointer', textDecoration: 'underline' }}
+                  onClick={() => { setErrorText(''); setSuccessText(''); setRequesting(true); }}
+                >
+                  Solicitar acesso
+                </button>
+              </p>
             </form>
+            )}
 
             <div className="mg-row" style={{ gap: 8, justifyContent: 'center', marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--surface-deep)' }}>
               <ShieldCheck className="mg-ico mg-ico-sm" aria-hidden="true" style={{ color: 'var(--status-good)' }} />

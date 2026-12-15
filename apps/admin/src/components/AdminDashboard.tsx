@@ -45,6 +45,7 @@ import { generateExcel } from '@mmgia/xlsx';
 import {
   AdminProfile,
   LegalRefRow,
+  approveAdminProfile,
   createLegalRef,
   deleteLegalRef,
   deleteSubmission,
@@ -53,6 +54,7 @@ import {
   fetchSubmissions,
   practiceDimension,
   reclassifySubmission,
+  rejectAdminProfile,
   setAdminProfileActive,
   setAdminProfileRole,
 } from '@mmgia/shared/adminApi';
@@ -172,6 +174,11 @@ export default function AdminDashboard({ adminProfile, onLogout }: AdminDashboar
   // Tab 2: Gestão de usuários (só super_admin tem RLS pra listar — ver fetchAdminProfiles)
   const [usersList, setUsersList] = useState<AdminProfile[]>([]);
   const [showAddUserInfo, setShowAddUserInfo] = useState(false);
+  // Papel escolhido para cada pedido pendente antes de aprovar (padrão: leitor).
+  const [approvalRoles, setApprovalRoles] = useState<Record<string, AdminProfile['role']>>({});
+  const [approvalError, setApprovalError] = useState('');
+  const pendingUsers = usersList.filter((u) => u.status === 'pendente');
+  const decidedUsers = usersList.filter((u) => u.status !== 'pendente');
 
   // Tab 4: Base legal
   const [legalRefs, setLegalRefs] = useState<LegalRefRow[]>([]);
@@ -189,6 +196,27 @@ export default function AdminDashboard({ adminProfile, onLogout }: AdminDashboar
     const next = !profile.ativo;
     const ok = await setAdminProfileActive(profile.id, next);
     if (ok) setUsersList(usersList.map((u) => (u.id === profile.id ? { ...u, ativo: next } : u)));
+  };
+
+  const handleApproveUser = async (profile: AdminProfile) => {
+    setApprovalError('');
+    const role = approvalRoles[profile.id] ?? 'leitor';
+    const ok = await approveAdminProfile(profile.id, role);
+    if (!ok) {
+      setApprovalError(`Não foi possível aprovar ${profile.email}. Confirme que o e-mail já foi verificado e tente de novo.`);
+      return;
+    }
+    setUsersList(usersList.map((u) => (u.id === profile.id ? { ...u, status: 'aprovado', ativo: true, role } : u)));
+  };
+
+  const handleRejectUser = async (profile: AdminProfile) => {
+    setApprovalError('');
+    const ok = await rejectAdminProfile(profile.id);
+    if (!ok) {
+      setApprovalError(`Não foi possível recusar ${profile.email}.`);
+      return;
+    }
+    setUsersList(usersList.map((u) => (u.id === profile.id ? { ...u, status: 'recusado', ativo: false } : u)));
   };
 
   const handleChangeUserRole = async (id: string, role: AdminProfile['role']) => {
@@ -656,7 +684,57 @@ export default function AdminDashboard({ adminProfile, onLogout }: AdminDashboar
                     </Banner>
                   </div>
                 ) : (
-                  <div style={{ marginTop: 24 }} id="users-table-card">
+                  <>
+                  <div style={{ marginTop: 24 }} id="pending-requests-card">
+                    <h2 className="mg-h4" style={{ marginBottom: 12 }}>
+                      Pedidos de acesso pendentes {pendingUsers.length > 0 && <Badge tone="brand">{pendingUsers.length}</Badge>}
+                    </h2>
+                    {approvalError && (
+                      <div style={{ marginBottom: 12 }}>
+                        <Banner tone="critical" title="Ação não concluída">{approvalError}</Banner>
+                      </div>
+                    )}
+                    {pendingUsers.length === 0 ? (
+                      <p className="mg-small mg-muted">Nenhum pedido aguardando aprovação.</p>
+                    ) : (
+                      <DataTable<AdminProfile>
+                        caption="Pedidos de acesso aguardando aprovação"
+                        rowKey={(r) => r.id}
+                        columns={[
+                          { key: 'name', header: 'Nome', render: (r) => r.nome },
+                          { key: 'email', header: 'E-mail', render: (r) => (
+                            <span className="mg-stack" style={{ gap: 4 }}>
+                              {r.email}
+                              {!r.email_confirmado && <StatusBadge status="attention">E-mail não confirmado</StatusBadge>}
+                            </span>
+                          ) },
+                          { key: 'requested', header: 'Pedido em', render: (r) => new Date(r.requested_at).toLocaleString('pt-BR') },
+                          { key: 'role', header: 'Papel ao aprovar', render: (r) => (
+                            <Select
+                              aria-label={`Papel de ${r.nome} ao aprovar`}
+                              value={approvalRoles[r.id] ?? 'leitor'}
+                              onChange={(e) => setApprovalRoles({ ...approvalRoles, [r.id]: e.target.value as AdminProfile['role'] })}
+                              className="mg-select--sm"
+                            >
+                              <option value="leitor">leitor</option>
+                              <option value="gestor">gestor</option>
+                              <option value="super_admin">super_admin</option>
+                            </Select>
+                          ) },
+                          { key: 'acoes', header: 'Ações', render: (r) => (
+                            <span className="mg-row" style={{ gap: 8 }}>
+                              <Button variant="primary" size="sm" disabled={!r.email_confirmado} onClick={() => handleApproveUser(r)}>Aprovar</Button>
+                              <Button variant="danger" size="sm" onClick={() => handleRejectUser(r)}>Recusar</Button>
+                            </span>
+                          ) },
+                        ]}
+                        rows={pendingUsers}
+                      />
+                    )}
+                  </div>
+
+                  <div style={{ marginTop: 32 }} id="users-table-card">
+                    <h2 className="mg-h4" style={{ marginBottom: 12 }}>Contas</h2>
                     <DataTable<AdminProfile>
                       caption="Usuários administrativos, papel e status"
                       rowKey={(r) => r.id}
@@ -679,22 +757,35 @@ export default function AdminDashboard({ adminProfile, onLogout }: AdminDashboar
                               </Select>
                             )
                         ) },
-                        { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.ativo ? 'good' : 'critical'}>{r.ativo ? 'Ativo' : 'Inativo'}</StatusBadge> },
+                        { key: 'status', header: 'Status', render: (r) => (
+                          r.status === 'recusado'
+                            ? <StatusBadge status="critical">Recusado</StatusBadge>
+                            : <StatusBadge status={r.ativo ? 'good' : 'critical'}>{r.ativo ? 'Ativo' : 'Inativo'}</StatusBadge>
+                        ) },
                         { key: 'acoes', header: 'Ações', render: (r) => (
-                          <Button variant={r.ativo ? 'danger' : 'secondary'} size="sm" disabled={r.id === adminProfile.id} onClick={() => handleToggleUserActive(r)}>
-                            {r.ativo ? 'Inativar' : 'Reativar'}
-                          </Button>
+                          r.status === 'recusado'
+                            ? (
+                              <Button variant="secondary" size="sm" disabled={!r.email_confirmado} onClick={() => handleApproveUser(r)}>
+                                Aprovar como {approvalRoles[r.id] ?? 'leitor'}
+                              </Button>
+                            )
+                            : (
+                              <Button variant={r.ativo ? 'danger' : 'secondary'} size="sm" disabled={r.id === adminProfile.id} onClick={() => handleToggleUserActive(r)}>
+                                {r.ativo ? 'Inativar' : 'Reativar'}
+                              </Button>
+                            )
                         ) },
                       ]}
-                      rows={usersList}
+                      rows={decidedUsers}
                     />
                   </div>
+                  </>
                 )}
 
                 <div className="mg-grid" style={{ ['--cols-d' as string]: 'repeat(3,1fr)', ['--cols-t' as string]: 'repeat(3,1fr)', ['--cols-m' as string]: '1fr', gap: 16, marginTop: 24 }} id="rbac-matrix-panel">
                   {[
                     { title: 'Scope super_admin', color: 'var(--brand)', desc: 'Acesso absoluto a todos os canais editoriais e modificações globais do banco de dados.' },
-                    { title: 'Scope gestor', color: 'var(--status-good)', desc: 'Edição ativa de notícias, alinhamentos regulatórios e relatórios de base legal, sem acesso a dados de credenciais.' },
+                    { title: 'Scope gestor', color: 'var(--status-good)', desc: 'Gestão de dados das avaliações e edição da base legal, sem acesso à gestão de usuários.' },
                     { title: 'Scope leitor', color: 'var(--surface-deep)', desc: 'Acesso unicamente a leitura consultiva e relatórios macro-estruturais exportáveis.' },
                   ].map((scope) => (
                     <div key={scope.title} style={{ background: 'var(--surface-raised)', borderTop: `3px solid ${scope.color}`, border: '1px solid var(--surface-deep)', borderTopWidth: 3, borderRadius: 'var(--radius-lg)', padding: 20 }}>
@@ -708,15 +799,13 @@ export default function AdminDashboard({ adminProfile, onLogout }: AdminDashboar
                   <div className="mg-scrim" style={{ position: 'fixed' }} id="add-user-info-modal">
                     <div className="mg-modal" id="new-user-info">
                       <div className="mg-modal-head">
-                        <p className="mg-title">Como criar um novo usuário</p>
+                        <p className="mg-title">Como adicionar um novo usuário</p>
                       </div>
                       <div className="mg-modal-body">
                         <p className="mg-small">
-                          Por segurança, a criação de contas administrativas não acontece pelo navegador — exigiria
-                          embutir uma credencial de privilégio máximo no app. Crie a conta pelo Supabase Studio
-                          (Authentication → Add user), com e-mail confirmado. Ela nasce automaticamente como
-                          <span className="mg-code" style={{ marginInline: 4 }}>leitor</span>; promova o papel
-                          aqui mesmo, na tabela acima, depois que a conta existir.
+                          Peça para a pessoa abrir esta página de login e clicar em <strong>Solicitar acesso</strong>.
+                          Depois que ela confirmar o e-mail, o pedido aparece em “Pedidos de acesso pendentes”,
+                          onde você escolhe o papel e aprova. Até lá, a conta não tem acesso a nada.
                         </p>
                       </div>
                       <div className="mg-modal-foot">

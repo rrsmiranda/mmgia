@@ -21,7 +21,25 @@ duas adaptações por ser uma VPS **compartilhada** com outra aplicação
   (`/root/inji/Caddyfile` na VPS) — `reverse_proxy supabase-envoy:8000`
   (porta interna do container, não a 8001 publicada no host). Isso evita
   rodar dois Caddys/duas escutas em 80/443 na mesma VPS.
-- Domínio: `supabase.governanca.tech` → `2.25.149.198` (registro A).
+- Domínios: `supabase.governanca.tech` → `2.25.149.198` (registro A, API).
+  Os apps ficam na Vercel: site público em **`mmgia.governanca.tech`** e admin
+  em **`admin.governanca.tech`**. O domínio raiz `governanca.tech` (e `www`)
+  não tem site próprio — hoje é a página "parked" da Hostinger, de propósito.
+- **Portas só em `127.0.0.1`** (desde 2026-12-12): `docker-compose.override.yml`
+  (cópia versionada em `ops/docker-compose.override.yml`) prende o gateway
+  (8001) e o Supavisor (5432/6543) ao localhost e fixa o `api-gw` na rede
+  `inji_web` do Caddy. O `.env` tem `COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml`
+  — sem isso o override é ignorado (o `.env` oficial fixa só o primeiro
+  arquivo). O Portainer também foi recriado só em `127.0.0.1:9443`.
+  **O Docker publica portas direto no iptables, por cima do `ufw`** — antes
+  disso, 5432/6543/8000/8001/9443 respondiam para a internet inteira mesmo
+  sem regra liberando. Acesso administrativo agora é por túnel SSH:
+  `ssh -i ~/.ssh/mmgia_vps -L 5432:127.0.0.1:5432 -L 8001:127.0.0.1:8001 -L 9443:127.0.0.1:9443 root@2.25.149.198`
+  e abrir `http://localhost:8001` (Studio) / `https://localhost:9443` (Portainer).
+- **SSH só por chave** (desde 2026-12-12): `/etc/ssh/sshd_config.d/40-mmgia-hardening.conf`
+  (`PasswordAuthentication no`, `PermitRootLogin prohibit-password`) e
+  fail2ban com jail `sshd` (5 falhas em 10 min → 1h de bloqueio). Sem a
+  chave, o acesso de emergência é o terminal web do painel da Hostinger.
 - Projeto compose roda com `-p mmgia` em `/root/mmgia-supabase/` (clonado de
   `supabase/supabase`, não do zero) — `/root/mmgia-supabase/.env` tem todos
   os segredos gerados (`utils/generate-keys.sh` + `utils/add-new-auth-keys.sh`
@@ -150,6 +168,7 @@ Rodar em ordem, uma vez cada, nunca editar uma já aplicada:
 | `007_admin_profiles_email.sql` | Coluna `email` em `admin_profiles` (denormalizada de `auth.users` no momento da criação — a tela "Gestão de usuários" precisa listar e-mail, e `auth.*` não é exposto pela API REST) |
 | `008_painel_functions.sql` | Funções RPC que o Painel Público precisa além de `painel_aggregate`: `painel_byuf`, `painel_byregion` (sempre as 27 UFs/5 regiões, mesmo com n=0), `painel_monthly` (série dos últimos N meses), `painel_compareby` (agrupamento por setor/esfera/área/porte/poder/relação com IA), `painel_level_distribution` (% por nível 0-5), `painel_filter_counts` (contagem por valor de cada filtro, pra desabilitar opção que quebraria k≥5) |
 | `009_drop_news.sql` | Remove `news_items` e suas policies — a funcionalidade de notícias saiu do escopo do produto (sem agregador de verdade, só serviria pra conteúdo fabricado ou uma fila vazia; ver CLAUDE.md). Migrations não se editam depois de aplicadas, por isso isso é uma migration nova desfazendo a 004, não uma edição nela. |
+| `010_admin_approval.sql` | Aprovação de contas admin: `status` (`pendente`/`aprovado`/`recusado`), `email_confirmado` (espelho de `auth.users`), `decided_at`/`decided_by` carimbados por trigger. Conta nova nasce pendente e inativa; `current_admin_role()` só devolve papel para `status = 'aprovado'`. Fecha o buraco em que qualquer cadastro via `/auth/v1/signup` virava `leitor` ativo e lia `submissions`. |
 
 `003_admin_profiles.sql` depende de `auth.users`, que só existe numa
 instância Supabase de verdade (hospedada ou self-hosted) — não roda em
@@ -272,9 +291,15 @@ sudo ufw allow 443/tcp
 sudo ufw enable
 ```
 
-Confirmar que a porta 5432 do Postgres não está exposta a `0.0.0.0` (checar
-o `docker-compose.yml` do stack — por padrão já é só `127.0.0.1:5432`, mas
-vale confirmar antes de abrir o firewall).
+**O `ufw` não basta:** portas publicadas pelo Docker (`ports:` no compose)
+entram direto no iptables e ficam acessíveis mesmo sem regra no `ufw`. O
+compose oficial publica o Supavisor em `0.0.0.0:5432/6543` e o gateway em
+`0.0.0.0:8000`. Usar o override de `ops/docker-compose.override.yml`
+(prende tudo em `127.0.0.1`) e conferir de fora da VPS:
+
+```bash
+for p in 5432 6543 8000 8001; do nc -z -w 4 <ip-da-vps> $p && echo "$p ABERTA"; done
+```
 
 ### 7. Aplicar as migrations do MMGIA
 
@@ -331,13 +356,109 @@ exemplo. Ver o cabeçalho do arquivo.
 
 ### 10. Backups
 
-Supabase self-hosted não faz backup automático por si só. No mínimo, um
-`pg_dump` agendado (cron) salvando fora da VPS:
+Supabase self-hosted não faz backup automático por si só. Os scripts em
+`ops/` instalam um `pg_dump` diário (03:30 UTC) com cópia externa num bucket
+Cloudflare R2:
 
 ```bash
-# /etc/cron.daily/mmgia-backup (exemplo)
-docker exec supabase-db pg_dump -U postgres postgres | gzip > /backups/mmgia-$(date +%F).sql.gz
+# na VPS, como root, com a pasta ops/ copiada (scp -r infra/supabase/ops root@vps:/root/mmgia-ops)
+bash /root/mmgia-ops/install-backup.sh
 ```
+
+Isso instala `/usr/local/bin/mmgia-backup`, `/etc/cron.d/mmgia-backup`,
+logrotate para `/var/log/mmgia-backup.log` e cria `/etc/mmgia-backup.env`
+(permissão 600). Cada execução grava `/root/backups/mmgia/mmgia-<data>.dump`
+(formato custom do `pg_dump`, banco inteiro: `public` + `auth` + `storage`),
+recusa dumps vazios/truncados, mantém 14 dias localmente e 60 dias no R2.
+
+**Destino externo (R2):** criar o bucket `mmgia-backups` no painel da
+Cloudflare (R2 → Create bucket) e um *API token* com permissão "Object Read
+& Write" restrito a esse bucket. Na VPS:
+
+```bash
+rclone config create r2 s3 provider=Cloudflare \
+  access_key_id=<ACCESS_KEY_ID> secret_access_key=<SECRET_ACCESS_KEY> \
+  endpoint=https://<ACCOUNT_ID>.r2.cloudflarestorage.com acl=private
+sed -i 's|^RCLONE_REMOTE=.*|RCLONE_REMOTE=r2:mmgia-backups|' /etc/mmgia-backup.env
+mmgia-backup && rclone ls r2:mmgia-backups   # teste ponta a ponta
+```
+
+As credenciais ficam só em `/root/.config/rclone/rclone.conf` na VPS.
+
+**Restaurar** (num banco vazio ou de teste — nunca por cima da produção
+sem antes ter um dump do estado atual):
+
+```bash
+docker exec -i supabase-db pg_restore -U postgres -d postgres --clean --if-exists --no-owner \
+  < /root/backups/mmgia/mmgia-<data>.dump
+```
+
+Para restaurar só os dados das avaliações: `pg_restore ... -t submissions`.
+
+### 11. Contas administrativas (pedido + aprovação)
+
+Ninguém cria conta admin pelo Studio no dia a dia: a pessoa abre
+`admin.governanca.tech` → **Solicitar acesso** (nome, e-mail, senha). O
+GoTrue manda o e-mail de confirmação; a conta nasce `pendente` e sem acesso
+(migration 010). Um `super_admin` vê o pedido em Gestão de usuários →
+"Pedidos de acesso pendentes", escolhe o papel e aprova (ou recusa). O botão
+Aprovar só habilita depois que o e-mail foi confirmado — e o banco aplica o
+mesmo filtro, não só a UI.
+
+Por isso o cadastro do GoTrue fica **aberto** (`DISABLE_SIGNUP=false`) mas
+com `ENABLE_EMAIL_AUTOCONFIRM=false` e `ENABLE_PHONE_SIGNUP=false`. Cadastro
+sem aprovação não dá acesso a nada; se aparecer spam de pedidos, a saída é
+`DISABLE_SIGNUP=true` (e voltar a criar contas pelo Studio).
+
+**Depende do SMTP (seção 12):** sem e-mail de confirmação, o pedido de
+acesso falha.
+
+### 12. E-mail transacional (SMTP via Resend)
+
+Sem SMTP real, o Supabase Auth não entrega o e-mail de "Esqueceu?" do
+admin. Provedor escolhido: **Resend** (gratuito até 3 mil e-mails/mês).
+
+1. Em resend.com → *Domains* → adicionar `governanca.tech` (ou um
+   subdomínio, ex. `mail.governanca.tech`) e criar no DNS os registros que
+   ele mostrar (SPF/DKIM, e MX do subdomínio de retorno). Esperar o status
+   *Verified*.
+2. *API Keys* → criar uma chave com permissão "Sending access" restrita a
+   esse domínio.
+3. No `.env` do Supabase na VPS (`/root/mmgia-supabase/.env`):
+
+```
+SMTP_ADMIN_EMAIL=nao-responda@governanca.tech
+SMTP_HOST=smtp.resend.com
+SMTP_PORT=465
+SMTP_USER=resend
+SMTP_PASS=<API key do Resend>
+SMTP_SENDER_NAME=MMGIA
+ENABLE_EMAIL_AUTOCONFIRM=false
+ADDITIONAL_REDIRECT_URLS=https://admin.governanca.tech,http://localhost:3001
+RATE_LIMIT_EMAIL_SENT=30
+```
+
+(`ADDITIONAL_REDIRECT_URLS`, `ENABLE_PHONE_SIGNUP=false` e `RATE_LIMIT_EMAIL_SENT=30` já estão aplicados
+desde 2026-12-12.) `RATE_LIMIT_EMAIL_SENT`: o padrão do GoTrue é 2 e-mails
+por hora **no total**, pouco até para confirmação + reset de senha — conferir
+se o `docker-compose.yml` repassa essa variável para o serviço `auth`
+(`GOTRUE_RATE_LIMIT_EMAIL_SENT`) e, se não, adicioná-la no override.
+
+`ADDITIONAL_REDIRECT_URLS` é obrigatório: o admin pede o reset com
+`redirectTo` = a própria origem (`packages/shared/src/lib/adminApi.ts`), e
+o GoTrue ignora qualquer `redirectTo` fora dessa lista, mandando o link
+para o `SITE_URL` (que não tem tela de nova senha).
+
+4. Recriar só o serviço de auth para ler o `.env` novo:
+
+```bash
+cd /root/mmgia-supabase && docker compose -p mmgia up -d --force-recreate auth
+docker logs supabase-auth --tail 20
+```
+
+5. Testar: em `admin.governanca.tech` → digitar o e-mail → "Esqueceu?". O
+link do e-mail abre a tela "Definir nova senha" do próprio admin
+(`apps/admin/src/components/AdminResetPassword.tsx`).
 
 ---
 
