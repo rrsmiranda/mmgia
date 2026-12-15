@@ -431,6 +431,22 @@ hash com `docker exec inji-caddy-1 caddy hash-password --plaintext '<nova>'`,
 colar no Caddyfile e `docker exec inji-caddy-1 caddy reload --config
 /etc/caddy/Caddyfile`.
 
+Atualizar o Portainer (imagem fixada numa versão da linha LTS, nunca
+`latest`, que pode saltar para a 3.x STS). Os dados ficam no volume
+`portainer_data`; fazer cópia antes:
+
+```bash
+docker pull portainer/portainer-ce:<versão>
+tar czf /root/backups/portainer/portainer_data-$(date +%F).tgz -C /var/lib/docker/volumes/portainer_data/_data .
+docker stop portainer && docker rm portainer
+docker run -d --name portainer --restart=always -p 127.0.0.1:9443:9443 \
+  -v /var/run/docker.sock:/var/run/docker.sock -v portainer_data:/data \
+  portainer/portainer-ce:<versão>
+docker network connect inji_web portainer   # sem isto, o domínio dá 502
+```
+
+Versão atual: 2.45.5 (atualizada em 2026-12-15).
+
 **Use para olhar (status, logs, recursos) e no máximo reiniciar.** Não
 recriar nem editar containers do MMGIA pelo Portainer: eles dependem do
 `docker-compose.override.yml` (portas em 127.0.0.1, `api-gw` na rede do
