@@ -378,12 +378,25 @@ Cloudflare (R2 → Create bucket) e um *API token* com permissão "Object Read
 ```bash
 rclone config create r2 s3 provider=Cloudflare \
   access_key_id=<ACCESS_KEY_ID> secret_access_key=<SECRET_ACCESS_KEY> \
-  endpoint=https://<ACCOUNT_ID>.r2.cloudflarestorage.com acl=private
+  endpoint=https://<ACCOUNT_ID>.r2.cloudflarestorage.com no_check_bucket=true no_head=true
 sed -i 's|^RCLONE_REMOTE=.*|RCLONE_REMOTE=r2:mmgia-backups|' /etc/mmgia-backup.env
 mmgia-backup && rclone ls r2:mmgia-backups   # teste ponta a ponta
 ```
 
 As credenciais ficam só em `/root/.config/rclone/rclone.conf` na VPS.
+
+**Status (2026-12-15): ativo.** Bucket `mmgia-backups`, token
+`mmgia-vps-backup` (Object Read & Write só nesse bucket). Duas armadilhas
+encontradas:
+
+- **Não usar "Client IP Address Filtering" no token do R2**: com o filtro
+  em `2.25.149.198` (que é de fato o IP de saída da VPS), toda requisição
+  S3 voltava `403 AccessDenied`. Sem o filtro, funcionou na hora.
+- **rclone 1.60 (pacote do Ubuntu) + R2**: o upload dá certo, mas a
+  conferência seguinte (`HEAD ?versionId=…`) volta `501 Not Implemented` e o
+  rclone conta como falha. Resolvido com `no_head = true` no remote e
+  `--s3-no-head` no script. Não usar `acl=private` no `rclone config
+  create` (o R2 ignora ACL; tudo já é privado).
 
 **Restaurar** (num banco vazio ou de teste — nunca por cima da produção
 sem antes ter um dump do estado atual):

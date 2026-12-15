@@ -50,7 +50,10 @@ find "$BACKUP_DIR" -name 'mmgia-*.dump' -mtime +"$LOCAL_DAYS" -print -delete
 
 if [ -n "$RCLONE_REMOTE" ]; then
   log "upload -> $RCLONE_REMOTE"
-  rclone copy "$FILE" "$RCLONE_REMOTE/" --s3-no-check-bucket
+  # --s3-no-head: depois do PUT, o rclone confere o objeto com
+  # HEAD ?versionId=…, que o R2 não implementa (501). A integridade já é
+  # garantida pelo Content-MD5 do PUT, que o R2 valida.
+  rclone copy "$FILE" "$RCLONE_REMOTE/" --s3-no-check-bucket --s3-no-head
   rclone delete "$RCLONE_REMOTE/" --min-age "${REMOTE_DAYS}d" --include 'mmgia-*.dump'
   log "upload ok"
 else
