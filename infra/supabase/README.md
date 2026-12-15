@@ -415,6 +415,12 @@ acesso falha.
 
 ### 12. E-mail transacional (SMTP via Resend)
 
+**Status (2026-12-15): ativo em produção.** Domínio `governanca.tech`
+verificado no Resend (região São Paulo; registros `resend._domainkey`,
+`send`, `rsend` e `_dmarc` no DNS da Hostinger), remetente
+`MMGIA <nao-responda@governanca.tech>`, API key `mmgia-supabase` só com
+permissão de envio, guardada apenas no `.env` da VPS.
+
 Sem SMTP real, o Supabase Auth não entrega o e-mail de "Esqueceu?" do
 admin. Provedor escolhido: **Resend** (gratuito até 3 mil e-mails/mês).
 
