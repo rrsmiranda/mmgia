@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import {
   Bell,
   BookOpen,
@@ -12,6 +12,7 @@ import {
   Database,
   Download,
   LogOut,
+  Network,
   Map as MapIcon,
   Plus,
   Search,
@@ -89,7 +90,10 @@ interface AdminDashboardProps {
   onLogout: () => void;
 }
 
-type Tab = 'dados' | 'mapa' | 'abertos' | 'usuarios' | 'legal';
+// Carregada sob demanda: diagrama grande que só interessa a quem abre a aba.
+const AdminInfra = lazy(() => import('./AdminInfra'));
+
+type Tab = 'dados' | 'mapa' | 'abertos' | 'usuarios' | 'legal' | 'infra';
 
 const NAV_SECTIONS: { label: string; items: { tab: Tab; label: string; icon: typeof Database; count?: number }[] }[] = [
   { label: 'Geral', items: [
@@ -100,7 +104,10 @@ const NAV_SECTIONS: { label: string; items: { tab: Tab; label: string; icon: typ
   { label: 'Conteúdo', items: [
     { tab: 'legal', label: 'Base legal', icon: BookOpen },
   ] },
-  { label: 'Administração', items: [{ tab: 'usuarios', label: 'Gestão de usuários', icon: Users }] },
+  { label: 'Administração', items: [
+    { tab: 'usuarios', label: 'Gestão de usuários', icon: Users },
+    { tab: 'infra', label: 'Infraestrutura MMGIA', icon: Network },
+  ] },
 ];
 
 /** Colunas exportadas em Dados abertos — mesmas da tabela de Gestão de dados, sem os
@@ -897,6 +904,13 @@ export default function AdminDashboard({ adminProfile, onLogout }: AdminDashboar
                   </div>
                 )}
               </div>
+            )}
+
+            {/* TAB: INFRAESTRUTURA MMGIA — mapa documental, sem segredos (ver AdminInfra.tsx) */}
+            {activeTab === 'infra' && (
+              <Suspense fallback={<p className="mg-small mg-muted" aria-live="polite">Carregando…</p>}>
+                <AdminInfra />
+              </Suspense>
             )}
           </main>
         </div>

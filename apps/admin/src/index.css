@@ -2,3 +2,33 @@
 @import "tailwindcss";
 @import "@mmgia/shared/design-system/styles/theme.css";
 @import "@mmgia/shared/styles/tokens.css";
+
+/* Aba "Infraestrutura MMGIA" (AdminInfra.tsx): diagrama SVG estilizado só com
+   tokens do design system, então segue o tema claro/escuro do painel. */
+.mg-infra-figure { margin: 0; display: grid; gap: 12px; }
+.mg-infra-scroller { overflow-x: auto; }
+.mg-infra-svg { display: block; width: 100%; min-width: 1080px; height: auto; }
+.mg-infra-zone { fill: var(--surface-sunken); stroke: var(--surface-deep); stroke-dasharray: 5 5; }
+.mg-infra-box { fill: var(--surface-raised); stroke: var(--text-muted); stroke-opacity: .55; stroke-width: 1.2; }
+.mg-infra-box-db { fill: var(--surface-raised); stroke: var(--brand); stroke-width: 2; }
+.mg-infra-panel-pub { fill: var(--brand-soft); }
+.mg-infra-panel-adm { fill: var(--surface); }
+.mg-infra-bridge { fill: var(--brand); }
+.mg-infra-divider { stroke: var(--brand); stroke-width: 3; }
+.mg-infra-chip { fill: var(--surface-raised); stroke: var(--brand); stroke-width: 1.2; }
+.mg-infra-t-zone { font: 800 11px var(--mg-font-sans); letter-spacing: .12em; fill: var(--text-muted); }
+.mg-infra-t-title { font: 700 14px var(--mg-font-sans); fill: var(--text); }
+.mg-infra-t { font: 500 11.5px var(--mg-font-sans); fill: var(--text-muted); }
+.mg-infra-t-strong { font: 700 11.5px var(--mg-font-sans); fill: var(--text); }
+.mg-infra-t-mono { font: 500 11px var(--mg-font-mono); fill: var(--brand); }
+.mg-infra-t-flow { font: 700 11px var(--mg-font-mono); fill: var(--brand); }
+.mg-infra-t-arrow { font: 600 10.5px var(--mg-font-sans); fill: var(--text-muted); }
+.mg-infra-t-bridge { font: 700 12px var(--mg-font-sans); fill: var(--on-brand); }
+.mg-infra-arrow { fill: none; stroke: var(--text-muted); stroke-width: 1.5; }
+.mg-infra-arrow-key { fill: none; stroke: var(--brand); stroke-width: 2; }
+.mg-infra-head { fill: var(--text-muted); }
+.mg-infra-head-key { fill: var(--brand); }
+.mg-infra-flows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.mg-infra-flows > li { min-width: 0; }
+.mg-infra-flow { display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; }
+.mg-infra-num { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-pill); background: var(--brand); color: var(--on-brand); font: 700 13px var(--mg-font-mono); }
