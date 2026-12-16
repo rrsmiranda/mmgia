@@ -1,18 +1,23 @@
-# Servidor estático do MMGIA. Na VPS: /root/mmgia-static/
-#   docker compose -p mmgia-static up -d
+# Arquivos estáticos do MMGIA (site público e admin). Na VPS:
+# /opt/stacks/mmgia-web/   ->   docker compose up -d
+# O Caddy da stack "edge" alcança este container pelo alias mmgia-web
+# (sites/mmgia.caddy). Os arquivos chegam por rsync em /srv/mmgia.
+name: mmgia-web
+
 services:
-  mmgia-static:
-    image: caddy:2-alpine
-    container_name: mmgia-static
+  web:
+    image: caddy:2.11.4-alpine
     restart: unless-stopped
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - /srv/mmgia:/srv:ro
-    networks: [inji_web]
+    networks:
+      edge:
+        aliases: [mmgia-web]
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "5" }
 
 networks:
-  inji_web:
+  edge:
     external: true

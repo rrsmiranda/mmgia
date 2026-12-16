@@ -1,7 +1,8 @@
 # Plano de reorganização da VPS (nomes, pastas e redes)
 
-Status: **planejado** (2026-12-16). Nada deste documento foi executado ainda,
-exceto o que está marcado como feito.
+Status: **executado em 2026-12-16** (etapas 0 a 5). Quedas medidas: edge 3 s,
+API 2 s, Portainer 2 s, mmgia-web 1 s, Supabase 54 s. Pendente só o item 3 da
+etapa 5 (apagar volumes antigos depois de 2027-01-15, com confirmação).
 
 Objetivo: deixar a VPS pronta para receber outros projetos em Docker/Portainer
 sem conflito de nomes, com um padrão que qualquer pessoa entenda olhando o

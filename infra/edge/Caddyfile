@@ -1,0 +1,8 @@
+# Caddy da VPS (stack "edge"). Só opções globais aqui; cada projeto tem o
+# seu arquivo em sites/. Validar antes de recarregar:
+#   docker exec edge-caddy-1 caddy validate --config /etc/caddy/Caddyfile
+{
+	acme_ca https://acme-v02.api.letsencrypt.org/directory
+}
+
+import sites/*.caddy

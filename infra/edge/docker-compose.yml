@@ -1,0 +1,37 @@
+# Porta de entrada da VPS: o único container com portas públicas (80/443).
+# Faz o HTTPS (Let's Encrypt) de todos os projetos e repassa para cada um
+# pela rede compartilhada "edge". Na VPS: /opt/stacks/edge/
+#   docker compose up -d          (o nome do projeto vem de "name:")
+# Um projeto novo = um arquivo novo em sites/<projeto>.caddy + reload:
+#   docker exec edge-caddy-1 caddy reload --config /etc/caddy/Caddyfile
+# Convenção completa: infra/README.md
+name: edge
+
+services:
+  caddy:
+    image: caddy:2.11.4-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/etc/caddy/sites:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+# Volumes criados à mão na migração do antigo "inji" (certificados copiados,
+# não reemitidos); por isso externos, com nome fixo.
+volumes:
+  caddy_data:
+    name: edge_caddy_data
+    external: true
+  caddy_config:
+    name: edge_caddy_config
+    external: true
+
+networks:
+  edge:
+    external: true

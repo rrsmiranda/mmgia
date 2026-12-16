@@ -18,7 +18,7 @@ ENV_FILE=/etc/mmgia-backup.env
 [ -f "$ENV_FILE" ] && . "$ENV_FILE"
 
 DB_CONTAINER="${DB_CONTAINER:-supabase-db}"
-BACKUP_DIR="${BACKUP_DIR:-/root/backups/mmgia}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/mmgia}"
 LOCAL_DAYS="${LOCAL_DAYS:-14}"
 REMOTE_DAYS="${REMOTE_DAYS:-60}"
 RCLONE_REMOTE="${RCLONE_REMOTE:-}"   # ex.: r2:mmgia-backups  (vazio = só local)

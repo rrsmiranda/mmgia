@@ -28,7 +28,7 @@ const PIECES: { piece: string; where: string; purpose: string }[] = [
   { piece: 'Painel admin', where: 'VPS · admin.governanca.tech', purpose: 'Gestão de dados, aprovação de contas, base legal, exportações' },
   { piece: 'Supabase (Auth, API, Realtime, Storage, Studio)', where: 'VPS Hostinger, em Docker', purpose: 'Login dos admins e API que os dois apps usam' },
   { piece: 'PostgreSQL', where: 'VPS Hostinger, em Docker', purpose: 'Avaliações anônimas, contas admin, base legal' },
-  { piece: 'Caddy', where: 'VPS Hostinger', purpose: 'HTTPS do site, do admin e da API; o endereço antigo do site redireciona para o novo' },
+  { piece: 'Caddy', where: 'VPS · stack edge', purpose: 'HTTPS do site, do admin e da API; o endereço antigo do site redireciona para o novo' },
   { piece: 'E-mail', where: 'Resend', purpose: 'Confirmação de pedido de acesso e nova senha' },
   { piece: 'Backup', where: 'VPS (14 dias) + Cloudflare R2 (60 dias)', purpose: 'Cópia diária do banco inteiro' },
   { piece: 'DNS', where: 'Registro.br e Hostinger', purpose: 'Aponta os domínios para a VPS e o Resend' },
@@ -77,7 +77,7 @@ export default function AdminInfra() {
                 <text className="mg-infra-t-zone" x="246" y="156">APPS · MESMA VPS</text>
                 <rect className="mg-infra-zone" x="510" y="130" width="590" height="640" rx="14"/>
                 <text className="mg-infra-t-zone" x="526" y="156">VPS · HOSTINGER · UBUNTU</text>
-                <text className="mg-infra-t" x="1084" y="156" textAnchor="end">divide o servidor com outra aplicação, isolada</text>
+                <text className="mg-infra-t" x="1084" y="156" textAnchor="end">entrada única (Caddy) pronta para outros projetos</text>
                 <rect className="mg-infra-zone" x="1115" y="130" width="275" height="640" rx="14"/>
                 <text className="mg-infra-t-zone" x="1130" y="156">SERVIÇOS EXTERNOS</text>
 

@@ -14,23 +14,23 @@ duas adaptações por ser uma VPS **compartilhada** com outra aplicação
 
 - **Gateway (`API_GW_HTTP_PORT`/`KONG_HTTP_PORT`) na porta `8001`**, não 8000
   — a 8000 já era do Portainer (`portainer/portainer-ce`) instalado na VPS.
-- **Sem Caddy próprio**: em vez de `docker-compose.caddy.yml`, o container
-  `supabase-envoy` foi conectado à rede Docker do Caddy que o Inji já roda
-  (`docker network connect inji_web supabase-envoy`), e o domínio do MMGIA
-  foi adicionado como um bloco a mais no `Caddyfile` existente
-  (`/root/inji/Caddyfile` na VPS) — `reverse_proxy supabase-envoy:8000`
-  (porta interna do container, não a 8001 publicada no host). Isso evita
-  rodar dois Caddys/duas escutas em 80/443 na mesma VPS.
+- **Sem Caddy próprio**: em vez de `docker-compose.caddy.yml`, o HTTPS vem da
+  stack compartilhada **`edge`** (`/opt/stacks/edge`, ver `infra/edge/` e
+  `infra/README.md`). O gateway (`supabase-envoy`) entra na rede `edge` com o
+  alias `mmgia-api` (declarado no override) e o site do MMGIA fica em
+  `sites/mmgia.caddy` — `reverse_proxy mmgia-api:8000` (porta interna do
+  container, não a 8001 publicada no host). Até 2026-12-16 esse Caddy era o
+  da stack `inji`, de outro projeto, já desativado.
 - Domínios: `supabase.governanca.tech` → `2.25.149.198` (registro A, API).
   Os apps também rodam nesta VPS (desde 2026-12-16; antes, Vercel): site
   público em **`governancadeia.ia.br`** (o antigo `mmgia.governanca.tech`
-  redireciona) e admin em **`admin.governanca.tech`**, registros A para a VPS, servidos pelo container `mmgia-static` atrás do
+  redireciona) e admin em **`admin.governanca.tech`**, registros A para a VPS, servidos pela stack `mmgia-web` atrás do
   mesmo Caddy — ver `infra/web/README.md`. O domínio raiz `governanca.tech` (e `www`)
   não tem site próprio — hoje é a página "parked" da Hostinger, de propósito.
 - **Portas só em `127.0.0.1`** (desde 2026-12-12): `docker-compose.override.yml`
   (cópia versionada em `ops/docker-compose.override.yml`) prende o gateway
   (8001) e o Supavisor (5432/6543) ao localhost e fixa o `api-gw` na rede
-  `inji_web` do Caddy. O `.env` tem `COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml`
+  `edge` do Caddy (alias `mmgia-api`). O `.env` tem `COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml`
   — sem isso o override é ignorado (o `.env` oficial fixa só o primeiro
   arquivo). O Portainer também foi recriado só em `127.0.0.1:9443`.
   **O Docker publica portas direto no iptables, por cima do `ufw`** — antes
@@ -42,8 +42,11 @@ duas adaptações por ser uma VPS **compartilhada** com outra aplicação
   (`PasswordAuthentication no`, `PermitRootLogin prohibit-password`) e
   fail2ban com jail `sshd` (5 falhas em 10 min → 1h de bloqueio). Sem a
   chave, o acesso de emergência é o terminal web do painel da Hostinger.
-- Projeto compose roda com `-p mmgia` em `/root/mmgia-supabase/` (clonado de
-  `supabase/supabase`, não do zero) — `/root/mmgia-supabase/.env` tem todos
+- Stack compose **`mmgia-supabase`** em `/opt/stacks/mmgia-supabase/` (o
+  `.env` fixa `COMPOSE_PROJECT_NAME=mmgia-supabase`, então basta
+  `docker compose ...` dentro da pasta, sem `-p`; até 2026-12-16 era `-p mmgia`
+  em `/root/mmgia-supabase/`). Clonado de `supabase/supabase`, não do zero —
+  o `.env` tem todos
   os segredos gerados (`utils/generate-keys.sh` + `utils/add-new-auth-keys.sh`
   do próprio repo oficial, não inventados à mão).
 - Havia um Supabase **parcial** pré-existente na VPS (`supabase-db`,
@@ -369,7 +372,7 @@ bash /root/mmgia-ops/install-backup.sh
 
 Isso instala `/usr/local/bin/mmgia-backup`, `/etc/cron.d/mmgia-backup`,
 logrotate para `/var/log/mmgia-backup.log` e cria `/etc/mmgia-backup.env`
-(permissão 600). Cada execução grava `/root/backups/mmgia/mmgia-<data>.dump`
+(permissão 600). Cada execução grava `/var/backups/mmgia/mmgia-<data>.dump`
 (formato custom do `pg_dump`, banco inteiro: `public` + `auth` + `storage`),
 recusa dumps vazios/truncados, mantém 14 dias localmente e 60 dias no R2.
 
@@ -405,7 +408,7 @@ sem antes ter um dump do estado atual):
 
 ```bash
 docker exec -i supabase-db pg_restore -U postgres -d postgres --clean --if-exists --no-owner \
-  < /root/backups/mmgia/mmgia-<data>.dump
+  < /var/backups/mmgia/mmgia-<data>.dump
 ```
 
 Para restaurar só os dados das avaliações: `pg_restore ... -t submissions`.
@@ -413,38 +416,35 @@ Para restaurar só os dados das avaliações: `pg_restore ... -t submissions`.
 ### 10b. Portainer (painel do Docker da VPS)
 
 Já existia na VPS antes do MMGIA. Desde 2026-12-15 fica em
-**`https://portainer.governanca.tech`**, servido pelo mesmo Caddy do Inji
-(`/root/inji/Caddyfile`), com duas camadas de senha:
+**`https://portainer.governanca.tech`**, servido pela stack `edge`
+(`/opt/stacks/edge/sites/portainer.caddy`), com duas camadas de senha:
 
 1. `basic_auth` do Caddy (usuário `operador`), pedido pelo navegador antes de
    qualquer coisa;
 2. o login do próprio Portainer (usuário `root`).
 
-O container `portainer` não publica porta nenhuma na internet (só
-`127.0.0.1:9443`); o Caddy fala com ele em `portainer:9000` pela rede
-`inji_web` (`docker network connect inji_web portainer` — sobrevive a
-reinícios, mas **recriar o container exige refazer o connect**). Registro
-DNS: `A portainer → IP da VPS`.
+Stack **`portainer`** em `/opt/stacks/portainer/` (compose em
+`infra/portainer/`). Não publica porta nenhuma na internet (só
+`127.0.0.1:9443`); o Caddy fala com ele em `portainer:9000` pela rede `edge`
+(alias declarado no compose, sobrevive a recriações). Registro DNS:
+`A portainer → IP da VPS`.
 
-Senha do Portainer esquecida: `docker stop portainer && docker run --rm -v
-portainer_data:/data portainer/helper-reset-password && docker start portainer`
-(o usuário admin se chama `root`). Trocar a senha do `basic_auth`: gerar o
-hash com `docker exec inji-caddy-1 caddy hash-password --plaintext '<nova>'`,
-colar no Caddyfile e `docker exec inji-caddy-1 caddy reload --config
-/etc/caddy/Caddyfile`.
+Senha do Portainer esquecida: `cd /opt/stacks/portainer && docker compose stop
+&& docker run --rm -v portainer_data:/data portainer/helper-reset-password &&
+docker compose start` (o usuário admin se chama `root`). Trocar a senha do
+`basic_auth`, sem a senha passar por logs ou histórico:
+`ssh -t … /opt/stacks/edge/trocar-senha-operador.sh` (pede a senha sem eco,
+grava só o hash, valida e recarrega).
 
 Atualizar o Portainer (imagem fixada numa versão da linha LTS, nunca
 `latest`, que pode saltar para a 3.x STS). Os dados ficam no volume
 `portainer_data`; fazer cópia antes:
 
 ```bash
-docker pull portainer/portainer-ce:<versão>
-tar czf /root/backups/portainer/portainer_data-$(date +%F).tgz -C /var/lib/docker/volumes/portainer_data/_data .
-docker stop portainer && docker rm portainer
-docker run -d --name portainer --restart=always -p 127.0.0.1:9443:9443 \
-  -v /var/run/docker.sock:/var/run/docker.sock -v portainer_data:/data \
-  portainer/portainer-ce:<versão>
-docker network connect inji_web portainer   # sem isto, o domínio dá 502
+tar czf /var/backups/portainer/portainer_data-$(date +%F).tgz -C /var/lib/docker/volumes/portainer_data/_data .
+cd /opt/stacks/portainer
+# trocar a versão da imagem no docker-compose.yml (e no repo: infra/portainer/)
+docker compose pull && docker compose up -d
 ```
 
 Versão atual: 2.45.5 (atualizada em 2026-12-15).
@@ -490,7 +490,7 @@ admin. Provedor escolhido: **Resend** (gratuito até 3 mil e-mails/mês).
    *Verified*.
 2. *API Keys* → criar uma chave com permissão "Sending access" restrita a
    esse domínio.
-3. No `.env` do Supabase na VPS (`/root/mmgia-supabase/.env`):
+3. No `.env` do Supabase na VPS (`/opt/stacks/mmgia-supabase/.env`):
 
 ```
 SMTP_ADMIN_EMAIL=nao-responda@governanca.tech
@@ -518,7 +518,7 @@ para o `SITE_URL` (que não tem tela de nova senha).
 4. Recriar só o serviço de auth para ler o `.env` novo:
 
 ```bash
-cd /root/mmgia-supabase && docker compose -p mmgia up -d --force-recreate auth
+cd /opt/stacks/mmgia-supabase && docker compose up -d --force-recreate auth
 docker logs supabase-auth --tail 20
 ```
 

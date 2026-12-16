@@ -1,19 +1,20 @@
 # MMGIA: portas só em 127.0.0.1. O Docker publica portas direto no iptables,
 # passando por cima do ufw — "ufw deny" não fecha nada aqui.
-# O Caddy (rede docker do Inji) fala com supabase-envoy:8000 pela rede
-# interna, então nenhuma porta pública é necessária para o site funcionar.
+# O Caddy (stack "edge", infra/edge/) fala com o gateway pela rede
+# compartilhada "edge", alias mmgia-api, então nenhuma porta pública é necessária para o site funcionar.
 # Acesso administrativo ao Postgres/Studio: túnel SSH, ex.:
 #   ssh -L 5432:127.0.0.1:5432 -L 8001:127.0.0.1:8001 root@<vps>
 services:
   api-gw:
     ports: !override
       - 127.0.0.1:${API_GW_HTTP_PORT:-8001}:8000/tcp
-    # O Caddy que termina o TLS de supabase.governanca.tech é o do Inji
-    # (rede inji_web). Sem isto, recriar o api-gw o tira dessa rede e o site
-    # passa a receber 502.
+    # O Caddy que termina o TLS de supabase.governanca.tech é o da stack
+    # "edge" (infra/edge/). Sem isto, recriar o api-gw o tira dessa rede e o
+    # site passa a receber 502. Alias segue a convenção <projeto>-<serviço>.
     networks:
-      - default
-      - inji_web
+      default:
+      edge:
+        aliases: [mmgia-api]
 
   # O compose oficial não repassa o limite de e-mails do GoTrue; o padrão é
   # 2 e-mails/hora no TOTAL (confirmação + reset de todo mundo somados).
@@ -26,5 +27,5 @@ services:
       - 127.0.0.1:${POSTGRES_PORT}:5432
       - 127.0.0.1:${POOLER_PROXY_PORT_TRANSACTION}:6543
 networks:
-  inji_web:
+  edge:
     external: true

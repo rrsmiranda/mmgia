@@ -1,11 +1,11 @@
 # Servidor estático dos dois apps do MMGIA (site público e admin).
 #
-# Roda no container "mmgia-static" (docker-compose.yml ao lado), na rede
-# inji_web, sem porta pública. O Caddy da frente (/root/inji/Caddyfile, do
-# Inji) cuida do HTTPS e repassa:
-#   governancadeia.ia.br   -> mmgia-static:8081  (/srv/mmgia/web)
+# Roda na stack "mmgia-web" (docker-compose.yml ao lado), na rede edge (alias
+# mmgia-web), sem porta pública. O Caddy da stack "edge" (infra/edge/,
+# sites/mmgia.caddy) cuida do HTTPS e repassa:
+#   governancadeia.ia.br   -> mmgia-web:8081  (/srv/mmgia/web)
 #   (www.governancadeia.ia.br e mmgia.governanca.tech: 301 no Caddy da frente)
-#   admin.governanca.tech  -> mmgia-static:8082  (/srv/mmgia/admin)
+#   admin.governanca.tech  -> mmgia-web:8082  (/srv/mmgia/admin)
 # Os arquivos chegam por rsync do GitHub Actions (.github/workflows/ci.yml).
 {
 	admin off

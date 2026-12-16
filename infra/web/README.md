@@ -10,19 +10,19 @@ respondem 301 para ele, mantendo caminho e parâmetros. O admin continua em
 `admin.governanca.tech` (DNS na Hostinger).
 
 ```
-internet ─443─► Caddy do Inji (/root/inji/Caddyfile, HTTPS automático)
-                  ├─ governancadeia.ia.br ──► mmgia-static:8081 ─► /srv/mmgia/web
+internet ─443─► stack edge (Caddy, /opt/stacks/edge/sites/mmgia.caddy, HTTPS automático)
+                  ├─ governancadeia.ia.br ──► mmgia-web:8081 ─► /srv/mmgia/web
                   ├─ www.governancadeia.ia.br, mmgia.governanca.tech ─► 301 para o de cima
-                  ├─ admin.governanca.tech ─► mmgia-static:8082 ─► /srv/mmgia/admin
-                  └─ supabase.governanca.tech ─► supabase-envoy:8000 (API)
+                  ├─ admin.governanca.tech ─► mmgia-web:8082 ─► /srv/mmgia/admin
+                  └─ supabase.governanca.tech ─► mmgia-api:8000 (gateway do Supabase)
 ```
 
 | Arquivo | Na VPS | Função |
 |---|---|---|
-| `Caddyfile` | `/root/mmgia-static/Caddyfile` | servidor interno: rotas da SPA, cache, cabeçalhos de segurança |
-| `docker-compose.yml` | `/root/mmgia-static/` | container `mmgia-static` (rede `inji_web`, sem porta pública) |
-| `ativar-dominio.sh` | `/root/mmgia-static/` | liga um domínio no Caddy da frente (backup + validação + reload) |
-| `ativar-dominio-novo.sh` | `/root/mmgia-static/` | ligou `governancadeia.ia.br` e o redirecionamento do domínio antigo |
+| `Caddyfile` | `/opt/stacks/mmgia-web/Caddyfile` | servidor interno: rotas da SPA, cache, cabeçalhos de segurança |
+| `docker-compose.yml` | `/opt/stacks/mmgia-web/` | stack `mmgia-web` (rede `edge`, alias `mmgia-web`, sem porta pública) |
+
+Os domínios ficam em `infra/edge/sites/mmgia.caddy` (stack `edge`).
 
 ## Publicar uma versão
 
@@ -52,7 +52,7 @@ HSTS, `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`,
 depois de validado no navegador (painel com 11 chamadas ao banco, avaliação,
 console limpo) e de conferir no build que `Function("return this")` das
 libs é só fallback. Depois de editar o `Caddyfile`:
-`cd /root/mmgia-static && docker compose -p mmgia-static restart`.
+`cd /opt/stacks/mmgia-web && docker compose restart`.
 
 Se um app passar a usar um domínio externo novo (fonte, API, imagem), ele
 precisa entrar na diretiva certa do CSP, senão o navegador bloqueia.

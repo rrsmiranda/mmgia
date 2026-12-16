@@ -13,7 +13,7 @@ if [ ! -f /etc/mmgia-backup.env ]; then
   cat >/etc/mmgia-backup.env <<'EOF'
 # Configuração do backup do MMGIA — ver infra/supabase/README.md, seção "Backups".
 DB_CONTAINER=supabase-db
-BACKUP_DIR=/root/backups/mmgia
+BACKUP_DIR=/var/backups/mmgia
 LOCAL_DAYS=14
 REMOTE_DAYS=60
 # Destino externo (rclone remote:bucket). Vazio = só local.

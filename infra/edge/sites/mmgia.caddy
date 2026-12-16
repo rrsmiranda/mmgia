@@ -1,0 +1,25 @@
+# MMGIA. Destinos pelos aliases na rede edge (convenção <projeto>-<serviço>):
+#   mmgia-web  -> container dos arquivos estáticos (infra/web/)
+#   mmgia-api  -> gateway do Supabase (supabase-envoy)
+
+# Site público (domínio oficial)
+governancadeia.ia.br {
+	reverse_proxy mmgia-web:8081
+}
+www.governancadeia.ia.br {
+	redir https://governancadeia.ia.br{uri} permanent
+}
+# Endereço antigo do site: redireciona mantendo caminho e parâmetros
+mmgia.governanca.tech {
+	redir https://governancadeia.ia.br{uri} permanent
+}
+
+# Painel administrativo
+admin.governanca.tech {
+	reverse_proxy mmgia-web:8082
+}
+
+# API (Supabase)
+supabase.governanca.tech {
+	reverse_proxy mmgia-api:8000
+}

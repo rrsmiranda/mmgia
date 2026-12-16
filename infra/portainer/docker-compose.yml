@@ -1,0 +1,33 @@
+# Portainer (painel do Docker da VPS). Na VPS: /opt/stacks/portainer/
+#   docker compose up -d
+# Acesso: https://portainer.governanca.tech (senha do Caddy + login do
+# Portainer; site em infra/edge/sites/portainer.caddy.example) ou por túnel
+# SSH em https://localhost:9443.
+# Atualizar: trocar a versão abaixo (sempre a linha LTS, nunca "latest"),
+# fazer backup do volume e "docker compose up -d".
+# Regra: usar o Portainer para olhar e reiniciar; nunca recriar pelas telas
+# dele as stacks criadas por linha de comando (aparecem como "Limited").
+name: portainer
+
+services:
+  portainer:
+    image: portainer/portainer-ce:2.45.5
+    restart: always
+    ports:
+      - "127.0.0.1:9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    networks:
+      edge:
+        aliases: [portainer]
+
+volumes:
+  # Volume criado em 2026 com "docker run"; mantido com o mesmo nome.
+  portainer_data:
+    name: portainer_data
+    external: true
+
+networks:
+  edge:
+    external: true

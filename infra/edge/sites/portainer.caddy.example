@@ -1,0 +1,9 @@
+# Portainer (stack "portainer"). Na VPS este arquivo se chama
+# sites/portainer.caddy e tem o hash real; aqui fica só o modelo, para o
+# hash não ir para o git. Trocar a senha: infra/web/trocar-senha-operador.sh
+portainer.governanca.tech {
+	basic_auth {
+		operador <hash bcrypt gerado por "caddy hash-password">
+	}
+	reverse_proxy portainer:9000
+}
