@@ -66,7 +66,7 @@ A etapa 4 vai numa janela separada, de pouco uso (queda de 1 a 3 min).
 2. Cópia de segurança (`tar`) de: `/root/inji`, `/root/mmgia-static`,
    `/root/mmgia-supabase/.env` e `docker-compose.override.yml`, volumes
    `inji_caddy_data`, `inji_caddy_config` e `portainer_data`.
-3. Criar `infra/README.md` no repositório com a convenção da seção 1 e a tabela
+3. Criar `infra/VPS.md` no repositório com a convenção da seção 1 e a tabela
    de portas da seção 6.
 4. Registrar o "antes": `docker ps`, `docker network ls`, `docker volume ls` e
    o status HTTP de cada domínio, para comparar no fim.

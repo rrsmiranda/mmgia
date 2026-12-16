@@ -16,7 +16,7 @@ duas adaptações por ser uma VPS **compartilhada** com outra aplicação
   — a 8000 já era do Portainer (`portainer/portainer-ce`) instalado na VPS.
 - **Sem Caddy próprio**: em vez de `docker-compose.caddy.yml`, o HTTPS vem da
   stack compartilhada **`edge`** (`/opt/stacks/edge`, ver `infra/edge/` e
-  `infra/README.md`). O gateway (`supabase-envoy`) entra na rede `edge` com o
+  `infra/VPS.md`). O gateway (`supabase-envoy`) entra na rede `edge` com o
   alias `mmgia-api` (declarado no override) e o site do MMGIA fica em
   `sites/mmgia.caddy` — `reverse_proxy mmgia-api:8000` (porta interna do
   container, não a 8001 publicada no host). Até 2026-12-16 esse Caddy era o

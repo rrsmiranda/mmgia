@@ -4,7 +4,7 @@
 #   docker compose up -d          (o nome do projeto vem de "name:")
 # Um projeto novo = um arquivo novo em sites/<projeto>.caddy + reload:
 #   docker exec edge-caddy-1 caddy reload --config /etc/caddy/Caddyfile
-# Convenção completa: infra/README.md
+# Convenção completa: infra/VPS.md
 name: edge
 
 services:

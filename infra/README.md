@@ -1,77 +1,96 @@
-# Infraestrutura da VPS — mapa e convenção
+# Banco de dados — MMGIA (SQLite / Turso / Cloudflare D1)
 
-A VPS (Hostinger, Ubuntu, Docker) hospeda o MMGIA e está pronta para outros
-projetos. Tudo roda em stacks do Docker Compose, visíveis no Portainer.
-Organização feita em 2026-12-16 (ver `PLANO_REORGANIZACAO_VPS.md`).
+> **Caminho alternativo, não o ativo.** A direção atual do projeto é
+> Supabase (Postgres) self-hosted numa VPS — ver [`../supabase/README.md`](../supabase/README.md).
+> Este diretório foi a primeira modelagem do schema (CLAUDE.md Fase 5
+> original, Worker + D1/Turso) e fica preservado como referência e como
+> opção caso o projeto volte a esse stack — mas `infra/supabase/` é quem
+> recebe as mudanças de schema daqui para frente.
 
-## Stacks atuais
+Schema completo do banco (CLAUDE.md, Fase 5), ainda sem o Worker que o usa —
+`apps/worker/` não existe no repositório hoje. Isto aqui é só a estrutura de
+dados: tabelas, migrations e um seed de desenvolvimento.
 
-| Stack | Pasta na VPS | Repo | O que é |
-|---|---|---|---|
-| `edge` | `/opt/stacks/edge` | `infra/edge/` | Caddy: única porta de entrada (80/443), HTTPS de todos os projetos |
-| `portainer` | `/opt/stacks/portainer` | `infra/portainer/` | painel do Docker (`portainer.governanca.tech`) |
-| `mmgia-supabase` | `/opt/stacks/mmgia-supabase` | `infra/supabase/` | banco, Auth e API do MMGIA |
-| `mmgia-web` | `/opt/stacks/mmgia-web` | `infra/web/` | site (`governancadeia.ia.br`) e admin (`admin.governanca.tech`) |
+## Os dois mundos
 
-```
-internet ─80/443─► edge (Caddy) ── rede "edge" ──┬─► mmgia-web   (alias mmgia-web)
-                                                  ├─► supabase-envoy (alias mmgia-api) ─► rede interna do mmgia-supabase
-                                                  └─► portainer   (alias portainer)
-```
+`submissions` (mundo público anônimo) e `admin_users`/`admin_sessions` (mundo
+administrativo identificado) não têm nenhuma chave estrangeira entre si — nem
+em uma direção nem na outra. Essa ausência de relação é proposital: é o que
+torna estruturalmente impossível, não só uma política, ligar uma avaliação a
+quem a respondeu. Ver CLAUDE.md, seção "Os dois mundos".
 
-## Convenção (todo projeto novo segue)
+## Migrations
 
-| Item | Padrão |
+Rodar em ordem, uma vez cada, nunca editar uma já aplicada (criar uma nova
+migration para qualquer mudança futura):
+
+| Arquivo | O que cria |
 |---|---|
-| Stack | `<projeto>-<parte>` (ex.: `fulano-api`, `fulano-web`); infraestrutura compartilhada com nome curto (`edge`, `portainer`) |
-| Nome no compose | `name: <stack>` no topo do `docker-compose.yml` (ou `COMPOSE_PROJECT_NAME` no `.env`), para não depender de `-p` |
-| Pasta | `/opt/stacks/<stack>/` (compose, `.env`, configs) |
-| Arquivos publicados | `/srv/<projeto>/` |
-| Backups | `/var/backups/<projeto>/` (permissão 700) |
-| Rede compartilhada | só `edge`, e só para o serviço que o Caddy precisa alcançar; o resto fica na rede interna da stack |
-| Nome na rede `edge` | alias `<projeto>-<serviço>` — nunca nomes genéricos (`web`, `db`, `api`), que colidem entre projetos |
-| Domínios | um arquivo por projeto em `/opt/stacks/edge/sites/<projeto>.caddy` |
-| Portas | nenhuma pública além de 80/443 do `edge`; manutenção só em `127.0.0.1`, registrada na tabela abaixo |
-| Deploy | usuário `<projeto>-deploy` com chave restrita por `rrsync` a `/srv/<projeto>` |
-| Backup | `/usr/local/bin/<projeto>-backup`, `/etc/cron.d/<projeto>-backup`, bucket R2 `<projeto>-backups` |
-| Imagens | versão fixa, nunca `latest` |
-| Segredos | só no `.env` da pasta da stack (permissão 600), nunca no git |
+| `001_submissions.sql` | Tabela `submissions` — uma linha por avaliação concluída |
+| `002_edit_code.sql` | Código de edição (hash, nunca texto puro) |
+| `003_admin.sql` | `admin_users` e `admin_sessions` — mundo administrativo |
+| `004_news.sql` | `news_items` — curadoria de notícias (Fase B) |
+| `005_legal.sql` | `legal_refs` — base legal das 45 práticas |
 
-### Colocar um projeto novo no ar
+### Turso (libSQL)
 
-1. Criar `/opt/stacks/<stack>/docker-compose.yml` com `name: <stack>`, o
-   serviço público na rede `edge` (externa) com alias `<projeto>-<serviço>`.
-2. `docker compose up -d` na pasta.
-3. Criar `/opt/stacks/edge/sites/<projeto>.caddy` com os domínios apontando
-   para o alias. Validar e recarregar:
-   ```sh
-   docker exec edge-caddy-1 caddy validate --config /etc/caddy/Caddyfile
-   docker exec edge-caddy-1 caddy reload --config /etc/caddy/Caddyfile
-   ```
-4. DNS: registro A do domínio para o IP da VPS. O certificado sai sozinho no
-   primeiro acesso.
-5. Registrar portas (se houver) na tabela abaixo e o projeto na tabela de stacks.
+```bash
+turso db create mmgia
+turso db shell mmgia < migrations/001_submissions.sql
+turso db shell mmgia < migrations/002_edit_code.sql
+turso db shell mmgia < migrations/003_admin.sql
+turso db shell mmgia < migrations/004_news.sql
+turso db shell mmgia < migrations/005_legal.sql
+```
 
-**Atenção:** o Supabase do MMGIA usa nomes de container fixos (`supabase-db`,
-`supabase-envoy`, `realtime-dev.supabase-realtime`…). Um segundo projeto com
-Supabase na mesma VPS precisa trocar esses nomes no override dele antes de
-subir, senão os dois brigam pelo mesmo nome.
+### Cloudflare D1
 
-## Portas
+```bash
+wrangler d1 create mmgia
+wrangler d1 execute mmgia --file=migrations/001_submissions.sql
+wrangler d1 execute mmgia --file=migrations/002_edit_code.sql
+wrangler d1 execute mmgia --file=migrations/003_admin.sql
+wrangler d1 execute mmgia --file=migrations/004_news.sql
+wrangler d1 execute mmgia --file=migrations/005_legal.sql
+```
 
-| Porta (host) | Onde escuta | Stack | Uso |
-|---|---|---|---|
-| 80, 443 | público | `edge` | HTTP/HTTPS de todos os projetos |
-| 22 | público | sistema | SSH (só chave) |
-| 8001 | 127.0.0.1 | `mmgia-supabase` | gateway da API / Studio (túnel SSH) |
-| 5432, 6543 | 127.0.0.1 | `mmgia-supabase` | Postgres via Supavisor (túnel SSH) |
-| 9443 | 127.0.0.1 | `portainer` | Portainer direto (túnel SSH) |
+As migrations usam SQL padrão (sem extensão específica de nenhum dos dois),
+então funcionam em qualquer um dos dois bancos sem alteração.
 
-## Regras
+## Seed de desenvolvimento
 
-- Portainer: olhar, ver logs e reiniciar. Stacks criadas por linha de comando
-  aparecem como "Limited" — não recriar por ele.
-- Mudança no Caddy: sempre validar antes de recarregar; um erro derruba todos
-  os sites.
-- Volumes antigos da reorganização (`inji_*`, `mmgia_db-config`,
-  `mmgia_deno-cache`) ficam até 2027-01-15; apagar só com confirmação.
+`seeds/dev_seed.sql` só para rodar as telas do admin localmente contra um
+banco de verdade — nunca para produção. Detalhes e limitações (hash de senha
+placeholder, submissions sem `respostas` reais) no topo do próprio arquivo.
+
+```bash
+turso db shell mmgia < seeds/dev_seed.sql
+# ou
+wrangler d1 execute mmgia --file=seeds/dev_seed.sql
+```
+
+## Mapeamento banco ↔ frontend
+
+As colunas de `submissions` espelham `AssessmentMetadata` e `HistoricalRecord`
+(`packages/shared/src/types.ts`), com duas diferenças:
+
+- **`regiao` e `poder`** não vêm de pergunta nenhuma do Onboarding — são
+  derivados no servidor com as mesmas funções já usadas no cliente
+  (`derivarRegiao`, `derivarPoder` em `packages/shared/src/lib/taxonomy.ts`).
+  O Worker deve chamar essas funções, nunca reimplementar a lógica.
+- **`periodo`** (string tipo `"Jun/2026"`, usada por `monthly()` em
+  `packages/shared/src/lib/observatory.ts`) não é uma coluna — é derivada de
+  `created_at` na camada que monta a resposta da API, para não guardar a mesma
+  informação em dois formatos.
+
+As 45 práticas (nome, descrição, critério, nível, `whatToDo`) continuam
+fixas em código (`packages/shared/src/types.ts`, `LIST_PRACTICES`) — não há
+tabela para elas. Só a base legal (`legal_refs`) é editável pelo admin.
+
+## O que ainda falta (fora do escopo deste schema)
+
+- `apps/worker/`: a API que lê e escreve neste banco (rotas, JWT, RBAC,
+  middleware) — CLAUDE.md Fase 5 já especifica as rotas, ainda não implementadas.
+- Migração dos dados hoje só em `localStorage` (avaliações feitas antes de
+  existir backend) — não há dado real para migrar ainda, porque não há
+  backend em produção.
