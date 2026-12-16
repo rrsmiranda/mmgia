@@ -52,6 +52,15 @@ internet ─80/443─► edge (Caddy) ── rede "edge" ──┬─► mmgia-w
    primeiro acesso.
 5. Registrar portas (se houver) na tabela abaixo e o projeto na tabela de stacks.
 
+### Projetos novos com imagem Docker e Portainer (recomendado)
+
+O MMGIA fica como está (linha de comando, "Limited" no Portainer). Projetos
+novos podem nascer como **imagem versionada no `ghcr.io` + stack criada no
+Portainer**, com controle total (editar, atualizar versão, voltar versão pela
+tela). Modelos prontos e passo a passo: `infra/templates/projeto-docker/`.
+A convenção acima vale igual (nome da stack, alias na rede `edge`, um arquivo
+de site no `edge`, segredos fora do git e da imagem).
+
 **Atenção:** o Supabase do MMGIA usa nomes de container fixos (`supabase-db`,
 `supabase-envoy`, `realtime-dev.supabase-realtime`…). Um segundo projeto com
 Supabase na mesma VPS precisa trocar esses nomes no override dele antes de
@@ -69,8 +78,9 @@ subir, senão os dois brigam pelo mesmo nome.
 
 ## Regras
 
-- Portainer: olhar, ver logs e reiniciar. Stacks criadas por linha de comando
-  aparecem como "Limited" — não recriar por ele.
+- Portainer: nas stacks criadas por linha de comando ("Limited": `edge`,
+  `portainer`, `mmgia-*`), só olhar, ver logs e reiniciar — não recriar por ele.
+  Stacks criadas pelo próprio Portainer (projetos novos) podem ser editadas lá.
 - Mudança no Caddy: sempre validar antes de recarregar; um erro derruba todos
   os sites.
 - Volumes antigos da reorganização (`inji_*`, `mmgia_db-config`,

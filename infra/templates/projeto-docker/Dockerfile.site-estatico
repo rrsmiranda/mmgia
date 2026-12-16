@@ -1,0 +1,18 @@
+# Exemplo 1 — site estático (Vite/React, Astro…) servido por Caddy.
+# Renomear para "Dockerfile" na raiz do projeto.
+# As variáveis VITE_* entram no build (ficam no JS público: nunca segredos).
+
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+ARG VITE_API_URL
+ENV VITE_API_URL=$VITE_API_URL
+RUN npm run build
+
+FROM caddy:2.11.4-alpine
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/dist /srv
+# Sem portas publicadas: o Caddy da stack "edge" faz o HTTPS e repassa para a 8080.
+EXPOSE 8080
