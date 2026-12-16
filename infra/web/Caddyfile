@@ -1,0 +1,51 @@
+# Servidor estático dos dois apps do MMGIA (site público e admin).
+#
+# Roda no container "mmgia-static" (docker-compose.yml ao lado), na rede
+# inji_web, sem porta pública. O Caddy da frente (/root/inji/Caddyfile, do
+# Inji) cuida do HTTPS e repassa:
+#   mmgia.governanca.tech  -> mmgia-static:8081  (/srv/mmgia/web)
+#   admin.governanca.tech  -> mmgia-static:8082  (/srv/mmgia/admin)
+# Os arquivos chegam por rsync do GitHub Actions (.github/workflows/ci.yml).
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+(spa) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		# Report-Only até validar todas as telas no navegador; depois vira Content-Security-Policy.
+		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdngovbr-ds.estaleiro.serpro.gov.br; font-src 'self' data: https://fonts.gstatic.com https://cdngovbr-ds.estaleiro.serpro.gov.br; img-src 'self' data: blob:; connect-src 'self' https://supabase.governanca.tech wss://supabase.governanca.tech; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		-Server
+	}
+
+	# Arquivos com hash no nome: cache eterno e NUNCA cair no index.html
+	# (um chunk antigo ausente tem de dar 404, não HTML com cache de 1 ano).
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Rotas da SPA (/painel, /editar/…): tudo que não é arquivo vira index.html.
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+:8081 {
+	root * /srv/web
+	import spa
+}
+
+:8082 {
+	root * /srv/admin
+	import spa
+}

@@ -1,0 +1,18 @@
+# Servidor estático do MMGIA. Na VPS: /root/mmgia-static/
+#   docker compose -p mmgia-static up -d
+services:
+  mmgia-static:
+    image: caddy:2-alpine
+    container_name: mmgia-static
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/mmgia:/srv:ro
+    networks: [inji_web]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+networks:
+  inji_web:
+    external: true
