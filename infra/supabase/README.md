@@ -9,8 +9,8 @@ nota no topo de `../README.md` — mas não recebe mais mudanças.
 
 Já existe uma instância rodando (VPS Hostinger, `2.25.149.198`,
 `srv1972065.hstgr.cloud`), implantada seguindo exatamente o guia abaixo, com
-duas adaptações por ser uma VPS **compartilhada** com outra aplicação
-(Inji, `verify.beachd.com.br`) que já ocupava portas 80/443/8000:
+duas adaptações por ser uma VPS **compartilhada**, na época, com outra
+aplicação (desativada em 2026-12-16) que já ocupava portas 80/443/8000:
 
 - **Gateway (`API_GW_HTTP_PORT`/`KONG_HTTP_PORT`) na porta `8001`**, não 8000
   — a 8000 já era do Portainer (`portainer/portainer-ce`) instalado na VPS.
@@ -75,8 +75,8 @@ surpresa duas vezes neste deploy:
    não bastava, o **grupo** precisava estar ativo.
 2. Depois do deploy, **as portas 80 e 443 também estavam bloqueadas no
    hPanel** (nenhum dos grupos ativos cobria essas portas) — isso derrubou
-   o acesso externo tanto do Supabase novo quanto do `verify.beachd.com.br`
-   do Inji (que já estava em produção!) até liberarmos 80/tcp e 443/tcp
+   o acesso externo tanto do Supabase novo quanto da outra aplicação
+   (que já estava em produção!) até liberarmos 80/tcp e 443/tcp
    para "Anywhere" em algum grupo ativo. Vale conferir essa tela sempre que
    algo "não conecta" nem dando timeout — é a primeira coisa a checar antes
    de mexer no `ufw`, no Caddy ou no Docker.
