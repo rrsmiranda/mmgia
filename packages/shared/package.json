@@ -28,6 +28,7 @@
     "./adminApi": "./src/lib/adminApi.ts",
     "./painelApi": "./src/lib/painelApi.ts",
     "./legalRefsApi": "./src/lib/legalRefsApi.ts",
+    "./networkScene": "./src/lib/networkScene.ts",
     "./styles/tokens.css": "./src/styles/tokens.css",
     "./design-system": "./src/design-system/index.ts",
     "./design-system/styles/index.css": "./src/design-system/styles/index.css",

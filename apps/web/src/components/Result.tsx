@@ -25,7 +25,7 @@ import {
 } from '@mmgia/shared/scoring';
 import { getGaps, getKeyFindings, getNextStep } from './report/ActionPlan';
 import DimensionAnalysis from './DimensionAnalysis';
-import PlexusBackground from './PlexusBackground';
+import NetworkBackground from './NetworkBackground';
 import CountUp from './CountUp';
 import {
   ActionBar,
@@ -117,7 +117,7 @@ export default function Result({ answers, metadata, onRestart, onChangeTab, onVi
       <Page>
         {/* SCORE HERO */}
         <section className="mg-hero" style={{ borderRadius: 'var(--radius-xl)', padding: '48px 32px', textAlign: 'center', marginBottom: 24, position: 'relative', overflow: 'hidden' }} id="result-hero-box">
-          <PlexusBackground />
+          <NetworkBackground layout="center" density={0.7} />
           <div style={{ position: 'relative', zIndex: 1 }}>
           <h1 className="mg-sr">Resultado do diagnóstico — Score Global {formatNumber(globalScore)} de 3, nível {levelInfo.num} · {levelInfo.label}</h1>
           <p className="mg-eyebrow">Diagnóstico finalizado · Score Global MMGIA</p>

@@ -22,7 +22,7 @@ import {
 import { useState } from 'react';
 import { DIMENSION_WEIGHTS, getMaturityLevel } from '@mmgia/shared/scoring';
 import { DimensionId, DIMENSIONS } from '@mmgia/shared/types';
-import PlexusBackground from './PlexusBackground';
+import NetworkBackground from './NetworkBackground';
 import Reveal from './Reveal';
 import CountUp from './CountUp';
 import {
@@ -111,13 +111,13 @@ export default function LandingPage({ onStartOnboarding, onChangeTab }: LandingP
     <DsRoot>
       {/* HERO */}
       <section className="mg-hero" id="home-hero" style={{ position: 'relative', overflow: 'hidden' }}>
-        <PlexusBackground />
+        <NetworkBackground />
         <div style={{ position: 'relative', zIndex: 1 }}>
         <Page>
           <div className="mg-grid" style={{ ['--cols-d' as string]: '1fr 1fr', ['--cols-t' as string]: '1fr', ['--cols-m' as string]: '1fr', gap: 40, alignItems: 'center', paddingBlock: 64 }}>
             <div>
               <p className="mg-eyebrow">Modelo de maturidade em IA · ENIA 2026–2029</p>
-              <h1 className="mg-h1 mg-heading-gradient" style={{ marginTop: 12, fontSize: 'var(--font-size-scale-up-09)' }}>
+              <h1 className="mg-h1 mg-heading-gradient" style={{ marginTop: 12, fontSize: 'clamp(2.25rem, 10vw, var(--font-size-scale-up-09))', overflowWrap: 'break-word' }}>
                 Avalie a governança de IA com rigor, privacidade e ação.
               </h1>
               <p className="mg-lead" style={{ marginTop: 16, maxWidth: 560 }}>
@@ -290,7 +290,7 @@ export default function LandingPage({ onStartOnboarding, onChangeTab }: LandingP
 
       {/* PRIVACIDADE */}
       <section id="privacidade" className="mg-hero" style={{ paddingBlock: 80, position: 'relative', overflow: 'hidden' }}>
-        <PlexusBackground />
+        <NetworkBackground layout="center" />
         <div style={{ position: 'relative', zIndex: 1 }}>
         <Page>
           <Reveal>
@@ -429,7 +429,7 @@ export default function LandingPage({ onStartOnboarding, onChangeTab }: LandingP
 
       {/* PAINEL PÚBLICO CTA */}
       <section id="painel" className="mg-hero" style={{ paddingBlock: 56, position: 'relative', overflow: 'hidden' }}>
-        <PlexusBackground />
+        <NetworkBackground layout="center" />
         <div style={{ position: 'relative', zIndex: 1 }}>
         <Page>
           <Reveal>
