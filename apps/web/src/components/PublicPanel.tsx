@@ -325,7 +325,7 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
           </p>
 
           {emFormacao ? (
-            <ObservatorioEmFormacao byRegion={byRegionAgg} onStart={onStartAssessment} />
+            <ObservatorioEmFormacao total={totalNacional} byRegion={byRegionAgg} onStart={onStartAssessment} />
           ) : (
           <>
           {/* NÚMEROS DO RECORTE — o que importa, logo no topo */}
@@ -333,11 +333,11 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
             <KpiCard label="Avaliações" value={countLabel(scopedAgg.n)}
               meta={uf ? nomeUf : `${estadosComDados} ${estadosComDados === 1 ? 'estado' : 'estados'} com dados`} />
             <KpiCard label="Score médio" value={scopedAgg.score !== null ? formatNumber(scopedAgg.score) : '—'} unit={scopedAgg.score !== null ? '/ 3' : undefined}
-              meta={scopedAgg.level !== null ? `Nível ${scopedAgg.level} · ${LEVEL_LABELS[scopedAgg.level as Level]}` : 'Dados insuficientes'} />
+              meta={scopedAgg.level !== null ? `Nível ${scopedAgg.level} · ${LEVEL_LABELS[scopedAgg.level as Level]}` : '—'} />
             <KpiCard label="No nível 3 ou acima" value={pctNivel3 !== null ? `${formatNumber(pctNivel3, 0)}%` : '—'}
-              meta={pctNivel3 !== null ? 'Definido, Gerenciado Quant. ou Otimizado' : 'Dados insuficientes'} />
+              meta={pctNivel3 !== null ? 'Definido, Gerenciado Quant. ou Otimizado' : '—'} />
             <KpiCard label="Dimensão mais baixa" value={dimensaoMaisBaixa ? <span className="mg-row" style={{ gap: 6 }}><DimensionTag dimension={dimensaoMaisBaixa} short /></span> : '—'}
-              meta={dimensaoMaisBaixa && scopedAgg.dims ? `${formatNumber(scopedAgg.dims[dimensaoMaisBaixa])} / 3` : 'Dados insuficientes'} />
+              meta={dimensaoMaisBaixa && scopedAgg.dims ? `${formatNumber(scopedAgg.dims[dimensaoMaisBaixa])} / 3` : '—'} />
           </div>
 
           {/* FILTROS — recolhidos; no celular abrem numa gaveta */}
@@ -576,8 +576,8 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
                 </p>
                 <p className="mg-small" style={{ marginTop: 12 }}>
                   Por sigilo estatístico, nenhum grupo — estado, região, setor, porte, mês ou qualquer combinação de filtros —
-                  aparece com menos de 5 avaliações: a média vira "Dados insuficientes" e a contagem aparece só como
-                  "menos de 5". Toda avaliação tem as 45 práticas respondidas, e as notas são recalculadas no próprio banco.
+                  tem média calculada com menos de 5 avaliações: nesses casos a média aparece como "—" e só a contagem é
+                  mostrada. Toda avaliação tem as 45 práticas respondidas, e as notas são recalculadas no próprio banco.
                 </p>
               </div>
               <ul className="mg-obs-lv">
@@ -817,19 +817,12 @@ function TrendChart({ data }: { data: { mes: string; n: MaskedCount; score: numb
 
 // ===== Observatório em formação =====
 
-/** Faixa de participação sem número exato (0, menos de 5, 5 a 19, 20 ou mais). */
-function faixaParticipacao(n: MaskedCount): string {
-  if (n === 0) return 'nenhuma ainda';
-  if (n === null) return 'menos de 5';
-  return n < 20 ? '5 a 19' : '20 ou mais';
-}
-
 /**
  * Enquanto o país inteiro tem menos de 5 avaliações, nenhuma média pode
  * aparecer. Em vez de uma página cheia de "dados insuficientes", explica o
  * motivo, convida a avaliar e mostra só a participação por região em faixas.
  */
-function ObservatorioEmFormacao({ byRegion, onStart }: { byRegion: Record<string, Agg>; onStart?: () => void }) {
+function ObservatorioEmFormacao({ total, byRegion, onStart }: { total: MaskedCount; byRegion: Record<string, Agg>; onStart?: () => void }) {
   const regioes: Regiao[] = ['Norte', 'Nordeste', 'Centro-Oeste', 'Sudeste', 'Sul'];
   return (
     <div className="mg-stack" style={{ gap: 24 }}>
@@ -849,9 +842,8 @@ function ObservatorioEmFormacao({ byRegion, onStart }: { byRegion: Record<string
         </div>
         <div className="mg-obs-formacao-status">
           <p className="mg-label">Situação nacional</p>
-          <p className="mg-kpi-value">menos de 5</p>
-          <p className="mg-small mg-muted">avaliações concluídas até agora</p>
-          <p className="mg-caption mg-muted" style={{ marginTop: 8 }}>Sem o número exato, de propósito: só indica que o mínimo ainda não foi atingido.</p>
+          <p className="mg-kpi-value">{countLabel(total)}</p>
+          <p className="mg-small mg-muted">{total === 1 ? 'avaliação concluída' : 'avaliações concluídas'} até agora · as médias aparecem a partir de 5</p>
         </div>
       </Card>
 
@@ -874,12 +866,11 @@ function ObservatorioEmFormacao({ byRegion, onStart }: { byRegion: Record<string
               return (
                 <div key={r} className={cx('mg-obs-regbox', hasAny(n) && 'is-on')}>
                   <b>{r}</b>
-                  <span className="mg-caption">{faixaParticipacao(n)}</span>
+                  <span className="mg-caption">{n === 0 ? 'nenhuma ainda' : evaluationsLabel(n)}</span>
                 </div>
               );
             })}
           </div>
-          <p className="mg-caption mg-muted" style={{ marginTop: 12 }}>Faixas: nenhuma · menos de 5 · 5 a 19 · 20 ou mais.</p>
         </CardBody>
       </Card>
     </div>

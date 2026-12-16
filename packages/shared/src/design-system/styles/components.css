@@ -662,6 +662,8 @@
 .mg-obs-k.bar { border-radius: 2px; background: var(--surface-deep); }
 .mg-obs-k.hollow { width: 9px; height: 9px; border: 2px solid var(--brand); background: var(--surface-raised); }
 .mg-obs-radarpick { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Tabela do mapa: colunas fixas (mesmo layout em todas as métricas) e espaçamento menor para os nomes dos estados caberem numa linha. */
+.mg-obs-uftable .mg-table th, .mg-obs-uftable .mg-table td { padding-left: var(--space-3); padding-right: var(--space-3); }
 .mg-obs-kpis4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin-bottom: var(--space-6); }
 .mg-obs-frow--top { margin-top: 0; padding-top: 0; border-top: 0; }
 .mg-obs-fpanel { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--surface-deep); }

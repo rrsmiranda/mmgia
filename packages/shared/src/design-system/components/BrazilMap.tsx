@@ -265,11 +265,12 @@ export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, m
   };
 
   const columns: Column<TableRow>[] = [
-    { key: 'uf', header: 'UF', render: (r) => `${r.nome} (${r.uf})` },
-    { key: 'regiao', header: 'Região', render: (r) => r.regiao },
-    { key: 'n', header: 'Avaliações', numeric: true, render: (r) => countLabel(r.n) },
-    { key: 'score', header: 'Score', numeric: true, render: (r) => (r.score !== null ? formatNumber(r.score) : '—') },
-    { key: 'level', header: 'Nível', render: (r) => (r.level !== null ? `${r.level} · ${LEVEL_LABELS[r.level as Level]}` : 'Dados insuficientes') },
+    // Larguras fixas: a tabela fica igual no score global e em cada dimensão.
+    { key: 'uf', header: 'UF', width: '33%', render: (r) => `${r.nome} (${r.uf})` },
+    { key: 'regiao', header: 'Região', width: '19%', render: (r) => r.regiao },
+    { key: 'n', header: 'Avaliações', numeric: true, width: '16%', render: (r) => countLabel(r.n) },
+    { key: 'score', header: 'Score', numeric: true, width: '11%', render: (r) => (r.score !== null ? formatNumber(r.score) : '—') },
+    { key: 'level', header: 'Nível', width: '21%', render: (r) => (r.level !== null ? `${r.level} · ${LEVEL_LABELS[r.level as Level]}` : '—') },
   ];
 
   return (
@@ -292,7 +293,9 @@ export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, m
       ) : null}
 
       {showTable ? (
-        <DataTable<TableRow> caption="Maturidade por estado" rowKey={(r) => r.uf} columns={columns} rows={sortedRows} />
+        <div className="mg-obs-uftable">
+          <DataTable<TableRow> caption="Maturidade por estado" rowKey={(r) => r.uf} columns={columns} rows={sortedRows} />
+        </div>
       ) : (
         <>
           <div ref={containerRef} onPointerMove={handlePointerMove} className="mg-obs-map" style={{ aspectRatio: '1 / 1' }}>

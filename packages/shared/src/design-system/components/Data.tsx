@@ -66,6 +66,8 @@ export interface Column<T> {
   key: string;
   header: string;
   numeric?: boolean;
+  /** Largura fixa da coluna (ex.: '14%'). Com todas definidas, a tabela não muda de layout quando o conteúdo muda. */
+  width?: string;
   render: (row: T) => ReactNode;
 }
 
@@ -82,8 +84,13 @@ interface DataTableProps<T> {
 export function DataTable<T>({ columns, rows, rowKey, stacked = true, caption }: DataTableProps<T>) {
   return (
     <div className="mg-table-wrap">
-      <table className={cx('mg-table', stacked && 'mg-table--stack')}>
+      <table className={cx('mg-table', stacked && 'mg-table--stack')} style={columns.every((c) => c.width) ? { tableLayout: 'fixed', width: '100%' } : undefined}>
         {caption && <caption className="mg-sr">{caption}</caption>}
+        {columns.some((c) => c.width) && (
+          <colgroup>
+            {columns.map((c) => <col key={c.key} style={c.width ? { width: c.width } : undefined} />)}
+          </colgroup>
+        )}
         <thead>
           <tr>
             {columns.map((c) => (
