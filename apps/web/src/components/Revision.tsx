@@ -97,7 +97,9 @@ export default function Revision({
 }: RevisionProps) {
   const [showDetails, setShowDetails] = useState(false);
 
-  const overallUnansweredCount = LIST_PRACTICES.filter(p => !answers[p.id]).length;
+  const unansweredPractices = LIST_PRACTICES.filter(p => !answers[p.id]);
+  const overallUnansweredCount = unansweredPractices.length;
+  const isComplete = overallUnansweredCount === 0;
 
   return (
     <DsRoot>
@@ -169,9 +171,13 @@ export default function Revision({
 
         <div className="mg-stack" style={{ gap: 16 }}>
           {overallUnansweredCount > 0 && (
-            <Banner tone="attention" title="Práticas em aberto encontradas">
-              Identificamos <strong>{overallUnansweredCount} práticas sem resposta</strong> de um total de 45 diretrizes.
-              Você pode prosseguir e registrar os resultados, mas as faltantes contarão como score zero (Nulo).
+            <Banner tone="attention" title={`Faltam ${overallUnansweredCount} de 45 práticas`}>
+              Para o resultado mostrar de fato as lacunas da organização, todas as 45 práticas precisam ser respondidas.
+              Se a organização não faz o que a prática descreve, marque <strong>Nulo</strong> — é justamente isso que
+              aparece como lacuna no diagnóstico.
+              <span style={{ display: 'block', marginTop: 8 }}>
+                Sem resposta: {unansweredPractices.map((p) => `${p.id} ${p.name}`).join(' · ')}
+              </span>
             </Banner>
           )}
 
@@ -182,14 +188,20 @@ export default function Revision({
         <Card style={{ marginTop: 32 }}>
           <div className="mg-row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
             <div>
-              <p className="mg-title">Pronto para submeter?</p>
+              <p className="mg-title">{isComplete ? 'Pronto para submeter?' : 'Responda as práticas pendentes'}</p>
               <p className="mg-small mg-muted" style={{ marginTop: 4 }}>
-                Com as respostas conferidas, você autoriza o cálculo estatístico do seu nível e a emissão de diretrizes.
+                {isComplete
+                  ? 'Com as respostas conferidas, você autoriza o cálculo estatístico do seu nível e a emissão de diretrizes.'
+                  : `O resultado é liberado quando as 45 práticas estiverem respondidas (faltam ${overallUnansweredCount}).`}
               </p>
             </div>
             <ActionBar inline>
-              <Button variant="ghost" onClick={onGoBackToQuestionnaire}>Voltar e corrigir</Button>
-              <Button variant="primary" onClick={onConfirmAndGenerateResult}>Confirmar e ver resultado</Button>
+              <Button variant={isComplete ? 'ghost' : 'primary'} onClick={onGoBackToQuestionnaire}>
+                {isComplete ? 'Voltar e corrigir' : 'Responder as pendentes'}
+              </Button>
+              <Button variant={isComplete ? 'primary' : 'secondary'} onClick={onConfirmAndGenerateResult} disabled={!isComplete}>
+                Confirmar e ver resultado
+              </Button>
             </ActionBar>
           </div>
         </Card>

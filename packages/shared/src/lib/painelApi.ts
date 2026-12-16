@@ -18,7 +18,7 @@
 import { supabase } from './supabase';
 import { getMaturityLevel } from './scoring';
 import type { DimensionId } from '../types';
-import type { Agg, ObsFilters } from './observatory';
+import type { Agg, MaskedCount, ObsFilters } from './observatory';
 import { AREAS_PRIVADAS, AREAS_PUBLICAS, AREAS_TERCEIRO, RELACOES_IA, type Regiao } from './taxonomy';
 
 const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
@@ -26,7 +26,8 @@ const REGIOES: Regiao[] = ['Norte', 'Nordeste', 'Centro-Oeste', 'Sudeste', 'Sul'
 const MESES_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
 interface ScoredRow {
-  n: number;
+  /** null = de 1 a 4 (mascarada no banco, migration 012). */
+  n: MaskedCount;
   score_global: number | null;
   score_gov: number | null;
   score_tec: number | null;
@@ -99,10 +100,10 @@ export async function fetchLatestPeriodo(): Promise<string | null> {
 }
 
 /** Série de meses (padrão 12) terminando no mês mais recente do recorte filtrado. */
-export async function fetchMonthly(f: ObsFilters, months = 12): Promise<{ mes: string; n: number; score: number | null }[]> {
+export async function fetchMonthly(f: ObsFilters, months = 12): Promise<{ mes: string; n: MaskedCount; score: number | null }[]> {
   const { data, error } = await supabase.rpc('painel_monthly', { ...filterArgs(f), p_uf: f.uf ?? null, p_months: months });
   if (error || !data) return [];
-  return (data as { ano: number; mes: number; n: number; score_global: number | null }[]).map((row) => ({
+  return (data as { ano: number; mes: number; n: MaskedCount; score_global: number | null }[]).map((row) => ({
     mes: `${MESES_PT[row.mes - 1]}/${String(row.ano).slice(-2)}`,
     n: row.n,
     score: row.score_global,
@@ -146,4 +147,25 @@ export async function fetchFilterCounts(f: ObsFilters): Promise<Record<string, R
   const { data, error } = await supabase.rpc('painel_filter_counts', filterArgs(f));
   if (error || !data) return {};
   return data as Record<string, Record<string, number>>;
+}
+
+/** Situação de uma prática no recorte: média (0–3) e % de respostas N/P/L/F. */
+export interface PracticeStat {
+  id: string;
+  media: number;
+  pct: { N: number; P: number; L: number; F: number };
+}
+
+/**
+ * As 45 práticas no recorte (painel_practices, migration 012). Vazio quando o
+ * recorte tem menos de 5 avaliações — o sigilo é aplicado no próprio banco.
+ */
+export async function fetchPractices(f: ObsFilters): Promise<PracticeStat[]> {
+  const { data, error } = await supabase.rpc('painel_practices', { ...filterArgs(f), p_uf: f.uf ?? null });
+  if (error || !data) return [];
+  return (data as { practice_id: string; media: number; pct_n: number; pct_p: number; pct_l: number; pct_f: number }[]).map((r) => ({
+    id: r.practice_id,
+    media: r.media,
+    pct: { N: r.pct_n, P: r.pct_p, L: r.pct_l, F: r.pct_f },
+  }));
 }

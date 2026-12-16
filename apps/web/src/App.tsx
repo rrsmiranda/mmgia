@@ -6,7 +6,7 @@
 import { lazy, Suspense, useState, useEffect } from 'react';
 import Header from './components/Header';
 import LandingPage from './components/LandingPage';
-import { ScoreLevel, AssessmentMetadata, DimensionId } from '@mmgia/shared/types';
+import { ScoreLevel, AssessmentMetadata, DimensionId, LIST_PRACTICES } from '@mmgia/shared/types';
 import { submitAssessment, updateAssessmentByCode } from '@mmgia/shared/submissionsApi';
 
 const Onboarding = lazy(() => import('./components/Onboarding'));
@@ -115,6 +115,8 @@ export default function App() {
   };
 
   const handleFinishRevision = (finalAnswers: Record<string, ScoreLevel>) => {
+    // As 45 práticas são obrigatórias (o banco também recusa menos — migration 012).
+    if (LIST_PRACTICES.some((p) => !finalAnswers[p.id])) return;
     setAnswers(finalAnswers);
     setAssessStep('result');
     window.scrollTo({ top: 0, behavior: 'smooth' });

@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { HistoricalRecord } from '../types';
-import { K_MIN, aggregate, applyFilters, wouldBreakK } from './observatory';
+import { K_MIN, aggregate, applyFilters, belowK, countLabel, countSortValue, evaluationsLabel, hasAny, wouldBreakK } from './observatory';
 
 function rec(overrides: Partial<HistoricalRecord> & { score_global: number }): HistoricalRecord {
   return {
@@ -91,5 +91,34 @@ describe('wouldBreakK', () => {
     ];
     expect(wouldBreakK(records, {}, 'setor', 'privado')).toBe(true);
     expect(wouldBreakK(records, {}, 'setor', 'publico')).toBe(false);
+  });
+});
+
+describe('contagem mascarada (migration 012: 1 a 4 chega como null)', () => {
+  it('belowK: null e valores abaixo de 5 ficam abaixo do sigilo', () => {
+    expect(belowK(null)).toBe(true);
+    expect(belowK(0)).toBe(true);
+    expect(belowK(4)).toBe(true);
+    expect(belowK(5)).toBe(false);
+  });
+
+  it('hasAny: null significa que existe avaliação (de 1 a 4)', () => {
+    expect(hasAny(null)).toBe(true);
+    expect(hasAny(0)).toBe(false);
+    expect(hasAny(7)).toBe(true);
+  });
+
+  it('rótulos nunca mostram "null" e usam o plural certo', () => {
+    expect(countLabel(null)).toBe('menos de 5');
+    expect(countLabel(1234)).toBe('1.234');
+    expect(evaluationsLabel(null)).toBe('menos de 5 avaliações');
+    expect(evaluationsLabel(1)).toBe('1 avaliação');
+    expect(evaluationsLabel(12, 'autoavaliação')).toBe('12 autoavaliações');
+  });
+
+  it('countSortValue coloca a mascarada entre 0 e 5', () => {
+    expect(countSortValue(null)).toBeGreaterThan(0);
+    expect(countSortValue(null)).toBeLessThan(5);
+    expect(countSortValue(9)).toBe(9);
   });
 });

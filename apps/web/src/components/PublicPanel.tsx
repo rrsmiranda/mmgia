@@ -6,9 +6,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Gauge, Info, Lock, X } from 'lucide-react';
 import RadarChart, { type RadarAxis } from './RadarChart';
-import { DimensionId, DIMENSIONS } from '@mmgia/shared/types';
+import { DimensionId, DIMENSIONS, LIST_PRACTICES, type ScoreLevel } from '@mmgia/shared/types';
 import { getMaturityLevel } from '@mmgia/shared/scoring';
-import { Agg, K_MIN, ObsFilters, insights } from '@mmgia/shared/observatory';
+import { Agg, K_MIN, ObsFilters, belowK, countLabel, countSortValue, evaluationsLabel, hasAny, insights, type MaskedCount } from '@mmgia/shared/observatory';
 import {
   fetchAggregate,
   fetchByRegion,
@@ -18,6 +18,8 @@ import {
   fetchLatestPeriodo,
   fetchLevelDistribution,
   fetchMonthly,
+  fetchPractices,
+  type PracticeStat,
 } from '@mmgia/shared/painelApi';
 import {
   AREAS_PRIVADAS,
@@ -51,6 +53,7 @@ import {
   KpiCard,
   LEVEL_LABELS,
   LevelBadge,
+  NPLF,
   Page,
   PageHeader,
   RiskBadge,
@@ -123,7 +126,7 @@ function writeUrlState(state: PanelState) {
   window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname);
 }
 
-function metricAgg(agg: Agg, metric: MapMetric): { score: number | null; level: number | null; n: number } {
+function metricAgg(agg: Agg, metric: MapMetric): { score: number | null; level: number | null; n: MaskedCount } {
   if (agg.score === null || agg.dims === null) return { score: null, level: null, n: agg.n };
   if (metric === 'global') return { score: agg.score, level: agg.level, n: agg.n };
   const v = agg.dims[metric];
@@ -157,14 +160,15 @@ export default function PublicPanel() {
   // ===== Dados — vêm sempre de painelApi.ts (RPCs no banco), nunca agregados aqui =====
 
   const emptyAgg: Agg = { n: 0, score: null, level: null, dims: null };
-  const [totalNacional, setTotalNacional] = useState(0);
+  const [totalNacional, setTotalNacional] = useState<MaskedCount>(0);
   const [atualizadoEm, setAtualizadoEm] = useState('—');
   const [scopedAgg, setScopedAgg] = useState<Agg>(emptyAgg);
   const [brasilAgg, setBrasilAgg] = useState<Agg>(emptyAgg);
   const [byUfAgg, setByUfAgg] = useState<Record<string, Agg>>({});
   const [byRegionAgg, setByRegionAgg] = useState<Record<string, Agg>>({});
   const [dist, setDist] = useState<number[] | null>(null);
-  const [monthlyData, setMonthlyData] = useState<{ mes: string; n: number; score: number | null }[]>([]);
+  const [monthlyData, setMonthlyData] = useState<{ mes: string; n: MaskedCount; score: number | null }[]>([]);
+  const [practices, setPractices] = useState<PracticeStat[]>([]);
   const [filterCounts, setFilterCounts] = useState<Record<string, Record<string, number>>>({});
   const [compareRows, setCompareRows] = useState<{ grupo: string; agg: Agg; section?: string }[]>([]);
 
@@ -188,6 +192,7 @@ export default function PublicPanel() {
     fetchAggregate(scopeFilters).then(setScopedAgg);
     fetchLevelDistribution(scopeFilters).then(setDist);
     fetchMonthly(scopeFilters, 12).then(setMonthlyData);
+    fetchPractices(scopeFilters).then(setPractices);
   }, [JSON.stringify(filters), uf]);
 
   // Comparativos — depende também de qual aba de agrupamento está selecionada.
@@ -204,7 +209,7 @@ export default function PublicPanel() {
   }, [JSON.stringify(filters), uf, compareTab]);
 
   const mapData = useMemo(() => {
-    const out: Record<string, { score: number | null; level: number | null; n: number }> = {};
+    const out: Record<string, { score: number | null; level: number | null; n: MaskedCount }> = {};
     for (const code of Object.keys(byUfAgg)) {
       const base = granularity === 'uf' ? byUfAgg[code] : byRegionAgg[REGIAO_POR_UF[code]];
       out[code] = metricAgg(base, mapMetric);
@@ -235,7 +240,7 @@ export default function PublicPanel() {
     return DIMENSION_ORDER.reduce((a, b) => (scopedAgg.dims![b] < scopedAgg.dims![a] ? b : a));
   }, [scopedAgg]);
 
-  const estadosComDados = Object.values(byUfAgg).filter((a) => a.n > 0).length;
+  const estadosComDados = Object.values(byUfAgg).filter((a) => hasAny(a.n)).length;
 
   // ===== Filtros =====
 
@@ -302,7 +307,7 @@ export default function PublicPanel() {
             }
           />
           <p className="mg-obs-meta mg-small mg-muted">
-            <span>{totalNacional} autoavaliações</span>
+            <span>{evaluationsLabel(totalNacional, 'autoavaliação')}</span>
             <span>·</span>
             <span>Atualizado em {atualizadoEm}</span>
             <span>·</span>
@@ -346,7 +351,7 @@ export default function PublicPanel() {
                   )}
                   <button type="button" className="mg-obs-count" style={{ background: 'none', border: 0, cursor: 'pointer', textDecoration: 'underline', color: 'var(--brand)' }} onClick={clearAll}>Limpar filtros</button>
                   <span className="mg-spacer" />
-                  <span className="mg-obs-count"><b>{scopedAgg.n}</b> {scopedAgg.n === 1 ? 'avaliação' : 'avaliações'} neste recorte</span>
+                  <span className="mg-obs-count"><b>{countLabel(scopedAgg.n)}</b> {scopedAgg.n === 1 ? 'avaliação' : 'avaliações'} neste recorte</span>
                 </>
               ) : (
                 <span className="mg-small mg-muted">Nenhum filtro aplicado. Clique num estado do mapa para filtrar a página.</span>
@@ -410,7 +415,7 @@ export default function PublicPanel() {
                       <span style={{ fontFamily: 'var(--mg-font-mono)', fontWeight: 800, fontSize: 36 }}>{formatNumber(scopedAgg.score)} <small style={{ fontSize: 16, color: 'var(--text-muted)' }}>/ 3</small></span>
                       <LevelBadge level={scopedAgg.level as Level} />
                     </div>
-                    <p className="mg-small mg-muted" style={{ marginTop: 4 }}>{scopedAgg.n} autoavaliações · {getMaturityLevel(scopedAgg.score).risk}</p>
+                    <p className="mg-small mg-muted" style={{ marginTop: 4 }}>{evaluationsLabel(scopedAgg.n, 'autoavaliação')} · {getMaturityLevel(scopedAgg.score).risk}</p>
 
                     <p className="mg-label" style={{ marginTop: 20 }}>Dimensões</p>
                     <div className="mg-bars" style={{ marginTop: 8 }}>
@@ -471,7 +476,7 @@ export default function PublicPanel() {
 
             <div className="mg-obs-kpicol">
               <KpiCard label="Score médio" value={scopedAgg.score !== null ? formatNumber(scopedAgg.score) : '—'} meta={scopedAgg.level !== null ? `Nível ${scopedAgg.level} · ${LEVEL_LABELS[scopedAgg.level as Level]}` : undefined} />
-              <KpiCard label="Avaliações" value={scopedAgg.n} meta={uf ? undefined : `${estadosComDados} estados com dados`} />
+              <KpiCard label="Avaliações" value={countLabel(scopedAgg.n)} meta={uf ? undefined : `${estadosComDados} ${estadosComDados === 1 ? 'estado' : 'estados'} com dados`} />
               <KpiCard label="Dimensão mais baixa" value={dimensaoMaisBaixa ? <span className="mg-row" style={{ gap: 6 }}><DimensionTag dimension={dimensaoMaisBaixa} short /></span> : '—'}
                 meta={dimensaoMaisBaixa && scopedAgg.dims ? formatNumber(scopedAgg.dims[dimensaoMaisBaixa]) : undefined} />
             </div>
@@ -493,11 +498,19 @@ export default function PublicPanel() {
               />
             } />
             <CardBody>
-              {scopedAgg.n < K_MIN ? (
+              {belowK(scopedAgg.n) ? (
                 <p className="mg-small mg-muted">Este recorte tem menos de 5 avaliações. Amplie os filtros para ver os dados.</p>
               ) : (
                 <CompareRadarPanel key={compareTab} rows={compareRows} />
               )}
+            </CardBody>
+          </Card>
+
+          {/* PRÁTICAS — as 45 práticas no recorte (painel_practices, k >= 5) */}
+          <Card>
+            <CardHeader title={`Práticas · ${uf ? nomeUf : label}`} />
+            <CardBody>
+              <PracticesPanel stats={practices} />
             </CardBody>
           </Card>
 
@@ -516,7 +529,8 @@ export default function PublicPanel() {
                 </p>
                 <p className="mg-small" style={{ marginTop: 12 }}>
                   Por sigilo estatístico, nenhum grupo — estado, região, setor, porte, mês ou qualquer combinação de filtros —
-                  aparece com menos de 5 avaliações. Esses casos mostram "Dados insuficientes" no lugar do número.
+                  aparece com menos de 5 avaliações: a média vira "Dados insuficientes" e a contagem aparece só como
+                  "menos de 5". Toda avaliação tem as 45 práticas respondidas, e as notas são recalculadas no próprio banco.
                 </p>
               </div>
               <ul className="mg-obs-lv">
@@ -621,10 +635,10 @@ function CompareRadarPanel({ rows }: { rows: CompareRow[] }) {
                     className={cx('mg-obs-uf', on && 'is-on')}
                     disabled={disabled}
                     aria-pressed={on}
-                    title={disabled ? 'Dados insuficientes · menos de 5 avaliações' : `${r.agg.n} avaliações`}
+                    title={disabled ? 'Dados insuficientes · menos de 5 avaliações' : evaluationsLabel(r.agg.n)}
                     onClick={() => togglePick(r.key)}
                   >
-                    {r.grupo} <b>{r.agg.n}</b>
+                    {r.grupo} <b>{countLabel(r.agg.n)}</b>
                   </button>
                 );
               })}
@@ -669,7 +683,7 @@ function RadarGroupCard({ label, agg }: { label: string; agg: Agg }) {
     <div className="mg-obs-radarcard">
       <div className="mg-obs-radarcard-head">
         <p className="mg-title" style={{ fontSize: 15 }}>
-          {label} <span className="mg-small mg-muted" style={{ fontWeight: 400 }}>· {agg.n} {agg.n === 1 ? 'avaliação' : 'avaliações'}</span>
+          {label} <span className="mg-small mg-muted" style={{ fontWeight: 400 }}>· {evaluationsLabel(agg.n)}</span>
         </p>
       </div>
       <RadarChart
@@ -687,14 +701,14 @@ function RadarGroupCard({ label, agg }: { label: string; agg: Agg }) {
   );
 }
 
-function TrendChart({ data }: { data: { mes: string; n: number; score: number | null }[] }) {
+function TrendChart({ data }: { data: { mes: string; n: MaskedCount; score: number | null }[] }) {
   if (data.length === 0 || data.every((d) => d.n === 0)) {
     return <p className="mg-small mg-muted">Sem avaliações nos últimos 12 meses para este recorte.</p>;
   }
 
   const W = 500, H = 130;
   const chartTop = 10, chartBottom = 90;
-  const maxN = Math.max(1, ...data.map((d) => d.n));
+  const maxN = Math.max(1, ...data.map((d) => countSortValue(d.n)));
   const stepX = (W - 20) / (data.length - 1);
   const x = (i: number) => 10 + i * stepX;
   const scoreY = (score: number) => chartTop + (1 - score / 3) * (chartBottom - chartTop);
@@ -724,7 +738,7 @@ function TrendChart({ data }: { data: { mes: string; n: number; score: number | 
         <text x="12" y={chartBottom - 2} fill="var(--text-muted)" fontSize="7" fontFamily="var(--mg-font-mono)">0,0</text>
 
         {data.map((d, i) => {
-          const barH = (d.n / maxN) * 14;
+          const barH = (countSortValue(d.n) / maxN) * 14;
           return <rect key={`bar-${d.mes}`} x={x(i) - 4} y={100 - barH} width={8} height={barH} fill="var(--surface-deep)" />;
         })}
 
@@ -751,6 +765,77 @@ function TrendChart({ data }: { data: { mes: string; n: number; score: number | 
         <span className="mg-row" style={{ gap: 6 }}><span className="mg-obs-k hollow" /><span className="mg-small mg-muted">Mês com menos de 5 avaliações</span></span>
       </div>
     </>
+  );
+}
+
+// ===== Práticas no recorte =====
+
+const NPLF_KEYS: ScoreLevel[] = ['N', 'P', 'L', 'F'];
+const PRACTICE_BY_ID = new Map(LIST_PRACTICES.map((p) => [p.id, p]));
+
+/**
+ * Maiores lacunas e práticas mais consolidadas do recorte, a partir das
+ * respostas por prática (painel_practices). Vazio = menos de 5 avaliações.
+ */
+function PracticesPanel({ stats }: { stats: PracticeStat[] }) {
+  if (stats.length === 0) {
+    return (
+      <p className="mg-small mg-muted">
+        A situação de cada uma das 45 práticas aparece quando o recorte tem 5 ou mais avaliações. Amplie os filtros para ver.
+      </p>
+    );
+  }
+  const ordered = [...stats].sort((a, b) => a.media - b.media || a.id.localeCompare(b.id, 'pt-BR', { numeric: true }));
+  const lacunas = ordered.slice(0, 5);
+  const consolidadas = ordered.slice(-5).reverse();
+  return (
+    <div className="mg-stack" style={{ gap: 16 }}>
+      <div className="mg-grid" style={{ ['--cols-d' as string]: 'minmax(0,1fr) minmax(0,1fr)', ['--cols-t' as string]: '1fr', ['--cols-m' as string]: '1fr', gap: 24 }}>
+        <PracticeList title="Maiores lacunas" hint="Práticas com a menor adoção média no recorte" items={lacunas} />
+        <PracticeList title="Mais consolidadas" hint="Práticas com a maior adoção média no recorte" items={consolidadas} />
+      </div>
+      <div className="mg-row" style={{ gap: 16, flexWrap: 'wrap' }} aria-hidden="true">
+        {NPLF_KEYS.map((k) => (
+          <span key={k} className="mg-row" style={{ gap: 6 }}>
+            <span className="mg-obs-prat-key" style={{ background: `var(--nplf-${k.toLowerCase()})` }} />
+            <span className="mg-small mg-muted">{NPLF[k].label}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PracticeList({ title, hint, items }: { title: string; hint: string; items: PracticeStat[] }) {
+  return (
+    <div>
+      <p className="mg-label">{title}</p>
+      <p className="mg-small mg-muted" style={{ marginTop: 2, marginBottom: 12 }}>{hint}</p>
+      <ol className="mg-obs-prat">
+        {items.map((s) => {
+          const practice = PRACTICE_BY_ID.get(s.id);
+          const resumo = NPLF_KEYS.map((k) => `${NPLF[k].label} ${Math.round(s.pct[k])}%`).join(', ');
+          return (
+            <li key={s.id}>
+              <div className="mg-row" style={{ justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
+                <span className="mg-small" style={{ minWidth: 0 }}>
+                  <span className="mg-obs-prat-id">{s.id}</span> {practice?.name ?? s.id}
+                </span>
+                <span className="mg-obs-prat-media">{formatNumber(s.media)}</span>
+              </div>
+              <div className="mg-row" style={{ gap: 8, marginTop: 6 }}>
+                {practice && <DimensionTag dimension={practice.dimensionId} short />}
+                <div className="mg-obs-prat-bar" role="img" aria-label={`Respostas: ${resumo}`}>
+                  {NPLF_KEYS.map((k) => (
+                    <span key={k} style={{ width: `${s.pct[k]}%`, background: `var(--nplf-${k.toLowerCase()})` }} />
+                  ))}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

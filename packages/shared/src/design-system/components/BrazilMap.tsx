@@ -9,6 +9,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Table2, Map as MapIcon } from 'lucide-react';
 import brazilMapData from '@svg-maps/brazil';
 import { REGIAO_POR_UF } from '../../lib/taxonomy';
+import { countLabel, countSortValue, evaluationsLabel, type MaskedCount } from '../../lib/observatory';
 import { Button } from './Button';
 import { DataTable, type Column } from './Data';
 import { LEVEL_LABELS, cx, formatNumber, type Level } from '../tokens';
@@ -16,7 +17,8 @@ import { LEVEL_LABELS, cx, formatNumber, type Level } from '../tokens';
 export interface UfAgg {
   score: number | null;
   level: number | null;
-  n: number;
+  /** null = de 1 a 4 avaliações (mascarada por sigilo). */
+  n: MaskedCount;
 }
 
 interface BrazilMapProps {
@@ -39,7 +41,7 @@ interface TableRow {
   uf: string;
   nome: string;
   regiao: string;
-  n: number;
+  n: MaskedCount;
   score: number | null;
   level: number | null;
 }
@@ -137,7 +139,7 @@ export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, m
     if (!isHeatmap) return `${nome}${selectedUf === uf ? ' (selecionado)' : ''}`;
     const agg = data?.[uf];
     if (!agg || agg.score === null || agg.level === null) return `${nome}: dados insuficientes`;
-    return `${nome}: ${formatNumber(agg.score)}, nível ${agg.level}, ${agg.n} ${agg.n === 1 ? 'avaliação' : 'avaliações'}`;
+    return `${nome}: ${formatNumber(agg.score)}, nível ${agg.level}, ${evaluationsLabel(agg.n)}`;
   };
 
   const mapSvg = (
@@ -237,7 +239,7 @@ export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, m
             <>
               <b>{nome} ({hoveredUf})</b>
               <span>{metricLabel}: {formatNumber(agg.score)} / 3 · Nível {agg.level} · {LEVEL_LABELS[agg.level as Level]}</span>
-              <span>{agg.n} {agg.n === 1 ? 'avaliação' : 'avaliações'} · clique para filtrar</span>
+              <span>{evaluationsLabel(agg.n)} · clique para filtrar</span>
             </>
           );
         })()}
@@ -265,7 +267,7 @@ export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, m
   const columns: Column<TableRow>[] = [
     { key: 'uf', header: 'UF', render: (r) => `${r.nome} (${r.uf})` },
     { key: 'regiao', header: 'Região', render: (r) => r.regiao },
-    { key: 'n', header: 'Avaliações', numeric: true, render: (r) => String(r.n) },
+    { key: 'n', header: 'Avaliações', numeric: true, render: (r) => countLabel(r.n) },
     { key: 'score', header: 'Score', numeric: true, render: (r) => (r.score !== null ? formatNumber(r.score) : '—') },
     { key: 'level', header: 'Nível', render: (r) => (r.level !== null ? `${r.level} · ${LEVEL_LABELS[r.level as Level]}` : 'Dados insuficientes') },
   ];
@@ -370,7 +372,7 @@ function sortRows(rows: TableRow[], sort: { key: SortKey; dir: 'asc' | 'desc' })
     let cmp = 0;
     if (sort.key === 'uf') cmp = a.nome.localeCompare(b.nome);
     else if (sort.key === 'regiao') cmp = a.regiao.localeCompare(b.regiao);
-    else if (sort.key === 'n') cmp = a.n - b.n;
+    else if (sort.key === 'n') cmp = countSortValue(a.n) - countSortValue(b.n);
     else cmp = (a.score ?? -1) - (b.score ?? -1);
     return sort.dir === 'asc' ? cmp : -cmp;
   });

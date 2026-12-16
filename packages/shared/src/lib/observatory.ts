@@ -28,8 +28,42 @@ export interface ObsFilters {
   uf?: string;
 }
 
+/**
+ * Contagem como o banco devolve (migration 012): 0 = nenhuma avaliação,
+ * null = de 1 a 4 (mascarada por sigilo), 5 ou mais = valor exato.
+ */
+export type MaskedCount = number | null;
+
+/** Abaixo do sigilo mínimo? (null = de 1 a 4, então também conta como abaixo.) */
+export function belowK(n: MaskedCount): boolean {
+  return n === null || n < K_MIN;
+}
+
+/** Existe pelo menos uma avaliação? (null = de 1 a 4, então existe.) */
+export function hasAny(n: MaskedCount): boolean {
+  return n === null || n > 0;
+}
+
+/** Número para exibir: "menos de 5" quando mascarado. */
+export function countLabel(n: MaskedCount): string {
+  return n === null ? 'menos de 5' : n.toLocaleString('pt-BR');
+}
+
+/** "1 avaliação", "12 avaliações", "menos de 5 avaliações". */
+export function evaluationsLabel(n: MaskedCount, word: 'avaliação' | 'autoavaliação' = 'avaliação'): string {
+  const plural = word === 'avaliação' ? 'avaliações' : 'autoavaliações';
+  if (n === null) return `menos de 5 ${plural}`;
+  return `${n.toLocaleString('pt-BR')} ${n === 1 ? word : plural}`;
+}
+
+/** Valor para ordenar/desenhar barras: mascarada fica entre 0 e 5. */
+export function countSortValue(n: MaskedCount): number {
+  return n === null ? 2.5 : n;
+}
+
 export interface Agg {
-  n: number;
+  /** Ver MaskedCount: null = de 1 a 4 avaliações. */
+  n: MaskedCount;
   score: number | null;
   level: number | null;
   dims: Record<DimensionId, number> | null;
@@ -219,7 +253,7 @@ function fmt2(n: number): string {
  */
 export function insights(rec: Agg, ctx: InsightsContext): string[] {
   const frases: string[] = [];
-  if (rec.n < K_MIN || !rec.dims) return frases;
+  if (belowK(rec.n) || !rec.dims) return frases;
 
   const dimEntries = DIMENSION_IDS.map((id) => ({ id, v: rec.dims![id] }));
   const quem = ctx.uf && ctx.nomeUf ? ctx.nomeUf : ctx.recorteLabel;
@@ -237,7 +271,7 @@ export function insights(rec: Agg, ctx: InsightsContext): string[] {
 
   // 3. Destaque geográfico — só sem UF selecionada.
   if (!ctx.uf && ctx.porUf && ctx.nomeEstado) {
-    const candidatos = Object.entries(ctx.porUf).filter(([, agg]) => agg.n >= K_MIN && agg.score !== null);
+    const candidatos = Object.entries(ctx.porUf).filter(([, agg]) => !belowK(agg.n) && agg.score !== null);
     if (candidatos.length > 0) {
       const [uf, agg] = candidatos.reduce((a, b) => (b[1].score! > a[1].score! ? b : a));
       frases.push(`${ctx.nomeEstado(uf)} tem o maior score entre os estados com 5 ou mais avaliações (**${fmt2(agg.score!)}**).`);
