@@ -311,12 +311,12 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
           <PageHeader
             eyebrow="Dados consolidados · Brasil"
             title="Observatório Nacional de Maturidade em Governança de IA"
-            description="Como as organizações brasileiras se autoavaliam em governança de inteligência artificial. Dados agregados e anônimos."
+            description="Como as organizações brasileiras se autoavaliam em governança de inteligência artificial."
             actions={
               <Button variant="secondary" size="sm" icon={Info} onClick={() => setShowDetails(true)}>Como ler</Button>
             }
           />
-          <p className="mg-obs-meta mg-small mg-muted">
+          <p className="mg-obs-meta mg-small mg-muted" style={{ marginBottom: 'var(--space-10)' }}>
             <span>{evaluationsLabel(totalNacional, 'autoavaliação')}</span>
             <span>·</span>
             <span>Atualizado em {atualizadoEm}</span>
