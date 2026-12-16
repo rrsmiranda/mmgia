@@ -662,6 +662,40 @@
 .mg-obs-k.bar { border-radius: 2px; background: var(--surface-deep); }
 .mg-obs-k.hollow { width: 9px; height: 9px; border: 2px solid var(--brand); background: var(--surface-raised); }
 .mg-obs-radarpick { display: flex; flex-wrap: wrap; gap: 8px; }
+.mg-obs-kpis4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin-bottom: var(--space-6); }
+.mg-obs-frow--top { margin-top: 0; padding-top: 0; border-top: 0; }
+.mg-obs-fpanel { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--surface-deep); }
+.mg-obs-fpanel-head, .mg-obs-fpanel-foot, .mg-obs-fbackdrop { display: none; }
+/* Fica logo abaixo do cabeçalho do site, que também é fixo (64px; 56px no celular). */
+.mg-obs-secnav { position: sticky; top: 64px; z-index: 5; display: flex; gap: var(--space-2); flex-wrap: wrap; padding: var(--space-2) 0; margin-bottom: var(--space-6); background: var(--surface); border-bottom: 1px solid var(--surface-deep); }
+.mg-obs-secnav button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-muted); font: 600 var(--font-size-scale-base)/1 var(--mg-font-sans); cursor: pointer; }
+.mg-obs-secnav button:hover { background: var(--surface-sunken); color: var(--text); }
+[id^="obs-"] { scroll-margin-top: 128px; }
+.mg-obs-evocard { margin-bottom: var(--space-6); }
+.mg-obs-formacao { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-8); align-items: center; padding: var(--space-8); }
+.mg-obs-formacao-status { background: var(--surface-sunken); border-radius: var(--radius-md); padding: var(--space-5); display: flex; flex-direction: column; gap: 6px; }
+.mg-obs-regbox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 88px; border-radius: var(--radius-md); background: var(--surface-sunken); border: 1px solid var(--surface-deep); color: var(--text-muted); }
+.mg-obs-regbox b { color: var(--text); font-weight: 600; }
+.mg-obs-regbox.is-on { background: var(--brand-soft); border-color: var(--brand); }
+@media (max-width: 991.98px) {
+  .mg-obs-kpis4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mg-obs-formacao { grid-template-columns: 1fr; padding: var(--space-6); }
+}
+/* Celular: os filtros abrem numa gaveta presa embaixo da tela. */
+@media (max-width: 575.98px) {
+  .mg-obs-fbackdrop { display: block; position: fixed; inset: 0; z-index: 60; background: var(--ink); opacity: .45; }
+  .mg-obs-fpanel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; margin: 0; border-top: 0; max-height: 85vh; overflow-y: auto; padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); background: var(--surface-raised); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow-modal); }
+  .mg-obs-fpanel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
+  .mg-obs-fpanel-foot { display: block; margin-top: var(--space-4); }
+  .mg-obs-fpanel .mg-obs-fgrid { grid-template-columns: 1fr; }
+  .mg-obs-secnav { flex-wrap: nowrap; overflow-x: auto; top: 56px; }
+  /* Barras de opções do mapa (6 métricas) eram mais largas que a tela: rolam dentro do espaço. */
+  .mg-obs-mhead, .mg-obs-mhead > * { min-width: 0; max-width: 100%; }
+  .mg-obs-mhead .mg-seg { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+  .mg-obs-mhead .mg-seg button { flex: none; }
+  [id^="obs-"] { scroll-margin-top: 116px; }
+  .mg-obs-secnav button { white-space: nowrap; }
+}
 .mg-obs-prat { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .mg-obs-prat-id { font-family: var(--mg-font-mono); font-weight: 700; color: var(--text-muted); margin-right: 4px; }
 .mg-obs-prat-media { font-family: var(--mg-font-mono); font-weight: 800; white-space: nowrap; }

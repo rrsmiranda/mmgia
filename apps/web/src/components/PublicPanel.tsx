@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Gauge, Info, Lock, X } from 'lucide-react';
+import { BarChart3, ChevronDown, Clock, Gauge, Grid3x3, Info, Lock, Map as MapIcon, SlidersHorizontal, X } from 'lucide-react';
 import RadarChart, { type RadarAxis } from './RadarChart';
 import { DimensionId, DIMENSIONS, LIST_PRACTICES, type ScoreLevel } from '@mmgia/shared/types';
 import { getMaturityLevel } from '@mmgia/shared/scoring';
@@ -144,7 +144,7 @@ function recorteLabel(filters: ObsFilters): string {
   return parts.length > 0 ? parts.join(' · ') : 'Brasil';
 }
 
-export default function PublicPanel() {
+export default function PublicPanel({ onStartAssessment }: { onStartAssessment?: () => void } = {}) {
   const initial = useMemo(readUrlState, []);
   const [filters, setFilters] = useState<ObsFilters>(initial.filters);
   const [uf, setUf] = useState<string | null>(initial.uf);
@@ -152,6 +152,7 @@ export default function PublicPanel() {
   const [granularity, setGranularity] = useState<Granularity>(initial.granularity);
   const [showDetails, setShowDetails] = useState(false);
   const [compareTab, setCompareTab] = useState<CompareTab>('setor_porte');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     writeUrlState({ filters, uf, mapMetric, granularity });
@@ -292,6 +293,15 @@ export default function PublicPanel() {
   if (filters.porte) activeChips.push({ key: 'porte', label: filters.porte });
 
   const hasAnyFilter = activeChips.length > 0 || !!uf;
+  const nFiltros = activeChips.length + (uf ? 1 : 0);
+  // Com menos de 5 avaliações no país inteiro, nada além de contagens pode aparecer:
+  // a página vira o estado "em formação" em vez de uma lista de "dados insuficientes".
+  const emFormacao = belowK(totalNacional);
+  const pctNivel3 = dist ? dist.slice(3).reduce((a, b) => a + b, 0) : null;
+  const irPara = (id: string) => {
+    const reduz = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(id)?.scrollIntoView({ behavior: reduz ? 'auto' : 'smooth', block: 'start' });
+  };
 
   return (
     <DsRoot>
@@ -314,8 +324,59 @@ export default function PublicPanel() {
             <span>Autoavaliação: não constitui certificação</span>
           </p>
 
-          {/* FILTROS */}
+          {emFormacao ? (
+            <ObservatorioEmFormacao byRegion={byRegionAgg} onStart={onStartAssessment} />
+          ) : (
+          <>
+          {/* NÚMEROS DO RECORTE — o que importa, logo no topo */}
+          <div className="mg-obs-kpis4">
+            <KpiCard label="Avaliações" value={countLabel(scopedAgg.n)}
+              meta={uf ? nomeUf : `${estadosComDados} ${estadosComDados === 1 ? 'estado' : 'estados'} com dados`} />
+            <KpiCard label="Score médio" value={scopedAgg.score !== null ? formatNumber(scopedAgg.score) : '—'} unit={scopedAgg.score !== null ? '/ 3' : undefined}
+              meta={scopedAgg.level !== null ? `Nível ${scopedAgg.level} · ${LEVEL_LABELS[scopedAgg.level as Level]}` : 'Dados insuficientes'} />
+            <KpiCard label="No nível 3 ou acima" value={pctNivel3 !== null ? `${formatNumber(pctNivel3, 0)}%` : '—'}
+              meta={pctNivel3 !== null ? 'Definido, Gerenciado Quant. ou Otimizado' : 'Dados insuficientes'} />
+            <KpiCard label="Dimensão mais baixa" value={dimensaoMaisBaixa ? <span className="mg-row" style={{ gap: 6 }}><DimensionTag dimension={dimensaoMaisBaixa} short /></span> : '—'}
+              meta={dimensaoMaisBaixa && scopedAgg.dims ? `${formatNumber(scopedAgg.dims[dimensaoMaisBaixa])} / 3` : 'Dados insuficientes'} />
+          </div>
+
+          {/* FILTROS — recolhidos; no celular abrem numa gaveta */}
           <Card className="mg-obs-filters">
+            <div className="mg-obs-frow mg-obs-frow--top">
+              <Button variant="secondary" icon={SlidersHorizontal} onClick={() => setFiltersOpen((v) => !v)} aria-expanded={filtersOpen} aria-controls="obs-fpanel">
+                Filtros{nFiltros > 0 && <span className="mg-badge mg-badge--neutral" style={{ height: 20, marginLeft: 4 }}>{nFiltros}</span>}
+              </Button>
+              {hasAnyFilter ? (
+                <>
+                  {activeChips.map((c) => (
+                    <span className="mg-obs-chip" key={c.key}>
+                      {c.label}
+                      <button type="button" aria-label={`Remover filtro ${c.label}`} onClick={() => removeFilter(c.key)}><X size={14} aria-hidden="true" /></button>
+                    </span>
+                  ))}
+                  {uf && (
+                    <span className="mg-obs-chip">
+                      Estado: {UF_NOMES[uf] ?? uf}
+                      <button type="button" aria-label="Remover filtro de estado" onClick={() => setUf(null)}><X size={14} aria-hidden="true" /></button>
+                    </span>
+                  )}
+                  <button type="button" className="mg-obs-count" style={{ background: 'none', border: 0, cursor: 'pointer', textDecoration: 'underline', color: 'var(--brand)' }} onClick={clearAll}>Limpar filtros</button>
+                </>
+              ) : (
+                <span className="mg-small mg-muted">Nenhum filtro aplicado. Clique num estado do mapa para filtrar a página.</span>
+              )}
+              <span className="mg-spacer" />
+              <span className="mg-obs-count"><b>{countLabel(scopedAgg.n)}</b> {scopedAgg.n === 1 ? 'avaliação' : 'avaliações'} neste recorte</span>
+            </div>
+
+            {filtersOpen && (
+            <>
+            <div className="mg-obs-fbackdrop" aria-hidden="true" onClick={() => setFiltersOpen(false)} />
+            <div id="obs-fpanel" className="mg-obs-fpanel" role="group" aria-label="Filtros do observatório">
+            <div className="mg-obs-fpanel-head">
+              <p className="mg-title">Filtros</p>
+              <Button variant="ghost" size="sm" onClick={clearAll}>Limpar</Button>
+            </div>
             <div className="mg-obs-fgrid">
               <FilterSelect label="Setor" value={filters.setor ?? ''} onChange={(v) => handleFilterChange('setor', v)}
                 options={SETORES.map((s) => ({ id: s.id, label: s.label }))} optionDisabled={(v) => optionDisabled('setor', v)} />
@@ -334,33 +395,25 @@ export default function PublicPanel() {
                 options={PORTES.map((p) => ({ id: p, label: p }))} optionDisabled={(v) => optionDisabled('porte', v)} />
             </div>
 
-            <div className="mg-obs-frow">
-              {hasAnyFilter ? (
-                <>
-                  {activeChips.map((c) => (
-                    <span className="mg-obs-chip" key={c.key}>
-                      {c.label}
-                      <button type="button" aria-label={`Remover filtro ${c.label}`} onClick={() => removeFilter(c.key)}><X size={14} aria-hidden="true" /></button>
-                    </span>
-                  ))}
-                  {uf && (
-                    <span className="mg-obs-chip">
-                      Estado: {UF_NOMES[uf] ?? uf}
-                      <button type="button" aria-label="Remover filtro de estado" onClick={() => setUf(null)}><X size={14} aria-hidden="true" /></button>
-                    </span>
-                  )}
-                  <button type="button" className="mg-obs-count" style={{ background: 'none', border: 0, cursor: 'pointer', textDecoration: 'underline', color: 'var(--brand)' }} onClick={clearAll}>Limpar filtros</button>
-                  <span className="mg-spacer" />
-                  <span className="mg-obs-count"><b>{countLabel(scopedAgg.n)}</b> {scopedAgg.n === 1 ? 'avaliação' : 'avaliações'} neste recorte</span>
-                </>
-              ) : (
-                <span className="mg-small mg-muted">Nenhum filtro aplicado. Clique num estado do mapa para filtrar a página.</span>
-              )}
+            <div className="mg-obs-fpanel-foot">
+              <Button variant="primary" fullWidth onClick={() => setFiltersOpen(false)}>Ver {evaluationsLabel(scopedAgg.n)}</Button>
             </div>
+            </div>
+            </>
+            )}
           </Card>
 
+          {/* MENU DE SEÇÕES */}
+          <nav className="mg-obs-secnav" aria-label="Seções do observatório">
+            <button type="button" onClick={() => irPara('obs-mapa')}><MapIcon size={16} aria-hidden="true" />Mapa</button>
+            <button type="button" onClick={() => irPara('obs-evolucao')}><Clock size={16} aria-hidden="true" />Evolução</button>
+            <button type="button" onClick={() => irPara('obs-comparativos')}><BarChart3 size={16} aria-hidden="true" />Comparativos</button>
+            <button type="button" onClick={() => irPara('obs-praticas')}><Grid3x3 size={16} aria-hidden="true" />Práticas</button>
+            <button type="button" onClick={() => irPara('obs-como-ler')}><Info size={16} aria-hidden="true" />Como ler</button>
+          </nav>
+
           {/* MAPA */}
-          <Card className="mg-obs-mapsec">
+          <Card className="mg-obs-mapsec" id="obs-mapa">
             <div className="mg-obs-mhead">
               <div>
                 <p className="mg-eyebrow">Mapa interativo</p>
@@ -465,25 +518,16 @@ export default function PublicPanel() {
             </div>
           </Card>
 
-          {/* EVOLUÇÃO + KPIS */}
-          <div className="mg-grid mg-obs-evo" style={{ ['--cols-d' as string]: 'minmax(0,1.7fr) minmax(0,1fr)', ['--cols-t' as string]: '1fr', ['--cols-m' as string]: '1fr' }}>
-            <Card>
-              <CardHeader title={`Evolução do score médio · ${uf ? nomeUf : label}`} />
-              <CardBody>
-                <TrendChart data={monthlyData} />
-              </CardBody>
-            </Card>
-
-            <div className="mg-obs-kpicol">
-              <KpiCard label="Score médio" value={scopedAgg.score !== null ? formatNumber(scopedAgg.score) : '—'} meta={scopedAgg.level !== null ? `Nível ${scopedAgg.level} · ${LEVEL_LABELS[scopedAgg.level as Level]}` : undefined} />
-              <KpiCard label="Avaliações" value={countLabel(scopedAgg.n)} meta={uf ? undefined : `${estadosComDados} ${estadosComDados === 1 ? 'estado' : 'estados'} com dados`} />
-              <KpiCard label="Dimensão mais baixa" value={dimensaoMaisBaixa ? <span className="mg-row" style={{ gap: 6 }}><DimensionTag dimension={dimensaoMaisBaixa} short /></span> : '—'}
-                meta={dimensaoMaisBaixa && scopedAgg.dims ? formatNumber(scopedAgg.dims[dimensaoMaisBaixa]) : undefined} />
-            </div>
-          </div>
+          {/* EVOLUÇÃO */}
+          <Card id="obs-evolucao" className="mg-obs-evocard">
+            <CardHeader title={`Evolução do score médio · ${uf ? nomeUf : label}`} />
+            <CardBody>
+              <TrendChart data={monthlyData} />
+            </CardBody>
+          </Card>
 
           {/* COMPARATIVOS — largura total, para o radar ter mais espaço */}
-          <Card className="mg-obs-cmpcard">
+          <Card className="mg-obs-cmpcard" id="obs-comparativos">
             <CardHeader title="Comparativos" actions={
               <Segmented<CompareTab>
                 label="Agrupar comparativos por"
@@ -507,15 +551,18 @@ export default function PublicPanel() {
           </Card>
 
           {/* PRÁTICAS — as 45 práticas no recorte (painel_practices, k >= 5) */}
-          <Card>
+          <Card id="obs-praticas">
             <CardHeader title={`Práticas · ${uf ? nomeUf : label}`} />
             <CardBody>
               <PracticesPanel stats={practices} />
             </CardBody>
           </Card>
 
+          </>
+          )}
+
           {/* COMO LER */}
-          <details className="mg-obs-how mg-card" open={showDetails} onToggle={(e) => setShowDetails(e.currentTarget.open)}>
+          <details id="obs-como-ler" className="mg-obs-how mg-card" open={showDetails} onToggle={(e) => setShowDetails(e.currentTarget.open)}>
             <summary>
               <Info className="mg-ico" aria-hidden="true" />
               <span className="mg-title">Como ler este painel</span>
@@ -765,6 +812,77 @@ function TrendChart({ data }: { data: { mes: string; n: MaskedCount; score: numb
         <span className="mg-row" style={{ gap: 6 }}><span className="mg-obs-k hollow" /><span className="mg-small mg-muted">Mês com menos de 5 avaliações</span></span>
       </div>
     </>
+  );
+}
+
+// ===== Observatório em formação =====
+
+/** Faixa de participação sem número exato (0, menos de 5, 5 a 19, 20 ou mais). */
+function faixaParticipacao(n: MaskedCount): string {
+  if (n === 0) return 'nenhuma ainda';
+  if (n === null) return 'menos de 5';
+  return n < 20 ? '5 a 19' : '20 ou mais';
+}
+
+/**
+ * Enquanto o país inteiro tem menos de 5 avaliações, nenhuma média pode
+ * aparecer. Em vez de uma página cheia de "dados insuficientes", explica o
+ * motivo, convida a avaliar e mostra só a participação por região em faixas.
+ */
+function ObservatorioEmFormacao({ byRegion, onStart }: { byRegion: Record<string, Agg>; onStart?: () => void }) {
+  const regioes: Regiao[] = ['Norte', 'Nordeste', 'Centro-Oeste', 'Sudeste', 'Sul'];
+  return (
+    <div className="mg-stack" style={{ gap: 24 }}>
+      <Card className="mg-obs-formacao">
+        <div className="mg-stack" style={{ gap: 12 }}>
+          <span className="mg-badge mg-badge--outline" style={{ alignSelf: 'flex-start' }}><Clock size={14} aria-hidden="true" />Observatório em formação</span>
+          <h2 className="mg-h3">As médias aparecem a partir de 5 avaliações por recorte</h2>
+          <p className="mg-small" style={{ maxWidth: '62ch' }}>
+            Para proteger cada organização, nenhum número é mostrado para grupos pequenos. O país ainda está abaixo desse
+            mínimo. Cada avaliação concluída ajuda a liberar o retrato nacional — e você recebe o seu diagnóstico na hora.
+          </p>
+          {onStart && (
+            <div className="mg-row" style={{ gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
+              <Button variant="primary" onClick={onStart}>Fazer a avaliação da minha organização</Button>
+            </div>
+          )}
+        </div>
+        <div className="mg-obs-formacao-status">
+          <p className="mg-label">Situação nacional</p>
+          <p className="mg-kpi-value">menos de 5</p>
+          <p className="mg-small mg-muted">avaliações concluídas até agora</p>
+          <p className="mg-caption mg-muted" style={{ marginTop: 8 }}>Sem o número exato, de propósito: só indica que o mínimo ainda não foi atingido.</p>
+        </div>
+      </Card>
+
+      <section aria-label="O que vai aparecer aqui" className="mg-stack" style={{ gap: 12 }}>
+        <h2 className="mg-title">O que vai aparecer aqui</h2>
+        <div className="mg-grid" style={{ ['--cols-d' as string]: 'repeat(3, minmax(0,1fr))', ['--cols-t' as string]: '1fr', ['--cols-m' as string]: '1fr', gap: 16 }}>
+          <Card><CardBody><MapIcon className="mg-ico" aria-hidden="true" style={{ color: 'var(--brand)' }} /><p className="mg-title" style={{ marginTop: 8 }}>Mapa da maturidade</p><p className="mg-small mg-muted" style={{ marginTop: 4 }}>Score médio por estado e região, nas 5 dimensões.</p></CardBody></Card>
+          <Card><CardBody><BarChart3 className="mg-ico" aria-hidden="true" style={{ color: 'var(--brand)' }} /><p className="mg-title" style={{ marginTop: 8 }}>Evolução e comparativos</p><p className="mg-small mg-muted" style={{ marginTop: 4 }}>Como a maturidade muda no tempo e entre setores e portes.</p></CardBody></Card>
+          <Card><CardBody><Grid3x3 className="mg-ico" aria-hidden="true" style={{ color: 'var(--brand)' }} /><p className="mg-title" style={{ marginTop: 8 }}>Lacunas nas 45 práticas</p><p className="mg-small mg-muted" style={{ marginTop: 4 }}>Onde o país mais avança e onde mais trava.</p></CardBody></Card>
+        </div>
+      </section>
+
+      <Card>
+        <CardHeader title="Participação por região" />
+        <CardBody>
+          <div className="mg-grid" style={{ ['--cols-d' as string]: 'repeat(5, minmax(0,1fr))', ['--cols-t' as string]: 'repeat(3, minmax(0,1fr))', ['--cols-m' as string]: 'repeat(2, minmax(0,1fr))', gap: 12 }}>
+            {regioes.map((r) => {
+              // n === null é "menos de 5" (não zero): não usar ?? aqui.
+              const n: MaskedCount = r in byRegion ? byRegion[r].n : 0;
+              return (
+                <div key={r} className={cx('mg-obs-regbox', hasAny(n) && 'is-on')}>
+                  <b>{r}</b>
+                  <span className="mg-caption">{faixaParticipacao(n)}</span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mg-caption mg-muted" style={{ marginTop: 12 }}>Faixas: nenhuma · menos de 5 · 5 a 19 · 20 ou mais.</p>
+        </CardBody>
+      </Card>
+    </div>
   );
 }
 

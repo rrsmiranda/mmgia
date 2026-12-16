@@ -358,7 +358,7 @@ function useMemoTableRows(data: Record<string, UfAgg> | undefined, locations: { 
         uf: loc.uf,
         nome: loc.name,
         regiao: REGIAO_POR_UF[loc.uf] ?? '—',
-        n: agg?.n ?? 0,
+        n: agg ? agg.n : 0, // null = "menos de 5": não trocar por 0
         score: agg?.score ?? null,
         level: agg?.level ?? null,
       };

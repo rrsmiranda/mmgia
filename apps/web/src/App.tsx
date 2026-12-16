@@ -245,7 +245,7 @@ export default function App() {
         )}
 
         {currentTab === 'mapa' && (
-          <PublicPanel />
+          <PublicPanel onStartAssessment={handleStartOnboarding} />
         )}
 
         {currentTab === 'metodologia' && (
