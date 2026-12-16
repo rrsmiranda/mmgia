@@ -52,7 +52,20 @@ function filterArgs(f: ObsFilters) {
     p_poder: f.poder ?? null,
     p_relacao_ia: f.relacaoIA ?? null,
     p_porte: f.porte ?? null,
+    p_regiao: f.regiao ?? null,
+    p_desde: desdeDe(f.periodo),
   };
+}
+
+/** Início do período escolhido (ISO), ou null = desde o início. */
+export function desdeDe(periodo: ObsFilters['periodo'], hoje: Date = new Date()): string | null {
+  if (periodo === '12m') {
+    const d = new Date(hoje);
+    d.setFullYear(d.getFullYear() - 1);
+    return d.toISOString();
+  }
+  if (periodo === 'ano') return new Date(hoje.getFullYear(), 0, 1).toISOString();
+  return null;
 }
 
 /** Agregado único (Brasil inteiro, ou de uma UF se f.uf vier preenchido) — reaproveita painel_aggregate (006). */
@@ -168,4 +181,24 @@ export async function fetchPractices(f: ObsFilters): Promise<PracticeStat[]> {
     media: r.media,
     pct: { N: r.pct_n, P: r.pct_p, L: r.pct_l, F: r.pct_f },
   }));
+}
+
+/** % de organizações sem governança estruturada (nível 0 ou 1) por relação com IA (null = menos de 5). */
+export interface IaGovernanca { grupo: string; n: number; pct: number | null }
+export async function fetchIaGovernanca(f: ObsFilters): Promise<IaGovernanca[]> {
+  const a = filterArgs(f);
+  const { data, error } = await supabase.rpc('painel_ia_governanca', {
+    p_setor: a.p_setor, p_esfera: a.p_esfera, p_area: a.p_area, p_poder: a.p_poder, p_porte: a.p_porte,
+    p_uf: f.uf ?? null, p_regiao: a.p_regiao, p_desde: a.p_desde,
+  });
+  if (error || !data) return [];
+  return (data as { grupo: string; n: number; pct_sem_governanca: number | null }[]).map((r) => ({ grupo: r.grupo, n: r.n, pct: r.pct_sem_governanca }));
+}
+
+/** % que marcou Nulo em ao menos uma prática de nível 1 (null = menos de 5). */
+export async function fetchFundamentais(f: ObsFilters): Promise<number | null> {
+  const { data, error } = await supabase.rpc('painel_fundamentais', { ...filterArgs(f), p_uf: f.uf ?? null });
+  const row = Array.isArray(data) ? data[0] : data;
+  if (error || !row) return null;
+  return (row as { pct: number | null }).pct;
 }

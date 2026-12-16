@@ -4,10 +4,11 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, ChevronDown, Clock, Gauge, Grid3x3, Info, Lock, Map as MapIcon, SlidersHorizontal, X } from 'lucide-react';
+import { BarChart3, Check, ChevronDown, Clock, Database, Gauge, Grid3x3, Info, Link2, Lock, Map as MapIcon, SlidersHorizontal, UserRound, Cpu, X } from 'lucide-react';
 import RadarChart, { type RadarAxis } from './RadarChart';
 import { DimensionId, DIMENSIONS, LIST_PRACTICES, type ScoreLevel } from '@mmgia/shared/types';
-import { getMaturityLevel } from '@mmgia/shared/scoring';
+import { getAllDimensionScores, getGlobalScore, getMaturityLevel } from '@mmgia/shared/scoring';
+import { fetchPublicLegalRefs, type LegalRefsByPractice } from '@mmgia/shared/legalRefsApi';
 import { Agg, K_MIN, ObsFilters, belowK, countLabel, countSortValue, evaluationsLabel, hasAny, insights, type MaskedCount } from '@mmgia/shared/observatory';
 import {
   fetchAggregate,
@@ -19,6 +20,9 @@ import {
   fetchLevelDistribution,
   fetchMonthly,
   fetchPractices,
+  fetchIaGovernanca,
+  fetchFundamentais,
+  type IaGovernanca,
   type PracticeStat,
 } from '@mmgia/shared/painelApi';
 import {
@@ -39,6 +43,7 @@ import {
   rotuloArea,
 } from '@mmgia/shared/taxonomy';
 import {
+  Banner,
   BrazilMap,
   Button,
   Card,
@@ -92,7 +97,7 @@ interface PanelState {
   granularity: Granularity;
 }
 
-const FILTER_KEYS: (keyof ObsFilters)[] = ['setor', 'esfera', 'area', 'poder', 'relacaoIA', 'porte'];
+const FILTER_KEYS: (keyof ObsFilters)[] = ['setor', 'esfera', 'area', 'poder', 'relacaoIA', 'porte', 'regiao', 'periodo'];
 
 function readUrlState(): PanelState {
   if (typeof window === 'undefined') return { filters: {}, uf: null, mapMetric: 'global', granularity: 'uf' };
@@ -153,6 +158,10 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
   const [showDetails, setShowDetails] = useState(false);
   const [compareTab, setCompareTab] = useState<CompareTab>('setor_porte');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [mapView, setMapView] = useState<'map' | 'table'>('map');
+  const [mapVariant, setMapVariant] = useState<'maturidade' | 'participacao'>('maturidade');
+  const [evoModo, setEvoModo] = useState<'score' | 'participacao'>('score');
+  const [linkCopiado, setLinkCopiado] = useState(false);
 
   useEffect(() => {
     writeUrlState({ filters, uf, mapMetric, granularity });
@@ -172,6 +181,8 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
   const [practices, setPractices] = useState<PracticeStat[]>([]);
   const [filterCounts, setFilterCounts] = useState<Record<string, Record<string, number>>>({});
   const [compareRows, setCompareRows] = useState<{ grupo: string; agg: Agg; section?: string }[]>([]);
+  const [iaRows, setIaRows] = useState<IaGovernanca[]>([]);
+  const [fundamentais, setFundamentais] = useState<number | null>(null);
 
   // Constantes do Brasil inteiro (sem filtro nenhum) — buscadas uma única vez.
   useEffect(() => {
@@ -194,6 +205,8 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
     fetchLevelDistribution(scopeFilters).then(setDist);
     fetchMonthly(scopeFilters, 12).then(setMonthlyData);
     fetchPractices(scopeFilters).then(setPractices);
+    fetchIaGovernanca(scopeFilters).then(setIaRows);
+    fetchFundamentais(scopeFilters).then(setFundamentais);
   }, [JSON.stringify(filters), uf]);
 
   // Comparativos — depende também de qual aba de agrupamento está selecionada.
@@ -219,7 +232,7 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
   }, [byUfAgg, byRegionAgg, granularity, mapMetric]);
 
   const ufsInsuficientes = Object.values(byUfAgg).filter((a) => a.score === null).length;
-  const showLowDataWarning = granularity === 'uf' && !uf && ufsInsuficientes > 13;
+  const showLowDataWarning = granularity === 'uf' && !uf && ufsInsuficientes > 13 && mapVariant === 'maturidade';
 
   const label = recorteLabel(filters);
   const nomeUf = uf ? UF_NOMES[uf] : undefined;
@@ -245,7 +258,7 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
 
   // ===== Filtros =====
 
-  const FILTER_COUNT_FIELD: Record<string, string> = { setor: 'setor', esfera: 'esfera', area: 'area', poder: 'poder', relacaoIA: 'relacao_ia', porte: 'porte' };
+  const FILTER_COUNT_FIELD: Record<string, string> = { setor: 'setor', esfera: 'esfera', area: 'area', poder: 'poder', relacaoIA: 'relacao_ia', porte: 'porte', regiao: 'regiao' };
 
   const handleFilterChange = (key: keyof ObsFilters, value: string) => {
     setFilters((f) => {
@@ -291,6 +304,7 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
   if (filters.poder) activeChips.push({ key: 'poder', label: PODERES.find((p) => p.id === filters.poder)!.label });
   if (filters.relacaoIA) activeChips.push({ key: 'relacaoIA', label: RELACOES_IA.find((r) => r.id === filters.relacaoIA)!.label });
   if (filters.porte) activeChips.push({ key: 'porte', label: filters.porte });
+  if (filters.regiao) activeChips.push({ key: 'regiao', label: `Região ${filters.regiao}` });
 
   const hasAnyFilter = activeChips.length > 0 || !!uf;
   const nFiltros = activeChips.length + (uf ? 1 : 0);
@@ -298,6 +312,13 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
   // a página vira o estado "em formação" em vez de uma lista de "dados insuficientes".
   const emFormacao = belowK(totalNacional);
   const pctNivel3 = dist ? dist.slice(3).reduce((a, b) => a + b, 0) : null;
+  const iaUso = iaRows.find((r) => r.grupo === 'usa_ou_desenvolve') ?? null;
+  const copiarLink = () => {
+    navigator.clipboard?.writeText(window.location.href).then(() => {
+      setLinkCopiado(true);
+      window.setTimeout(() => setLinkCopiado(false), 2000);
+    });
+  };
   const irPara = (id: string) => {
     const reduz = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     document.getElementById(id)?.scrollIntoView({ behavior: reduz ? 'auto' : 'smooth', block: 'start' });
@@ -313,7 +334,10 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
             title="Observatório Nacional de Maturidade em Governança de IA"
             description="Como as organizações brasileiras se autoavaliam em governança de inteligência artificial."
             actions={
-              <Button variant="secondary" size="sm" icon={Info} onClick={() => setShowDetails(true)}>Como ler</Button>
+              <div className="mg-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <Button variant="secondary" size="sm" icon={linkCopiado ? Check : Link2} onClick={copiarLink}>{linkCopiado ? 'Link copiado' : 'Copiar link deste recorte'}</Button>
+                <Button variant="secondary" size="sm" icon={Info} onClick={() => { setShowDetails(true); irPara('obs-como-ler'); }}>Como ler</Button>
+              </div>
             }
           />
           <p className="mg-obs-meta mg-small mg-muted" style={{ marginBottom: 'var(--space-3)' }}>
@@ -329,7 +353,7 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
           ) : (
           <>
           {/* NÚMEROS DO RECORTE — o que importa, logo no topo */}
-          <div className="mg-obs-kpis4">
+          <div className="mg-obs-kpis4 mg-obs-kpis5">
             <KpiCard label="Avaliações" value={countLabel(scopedAgg.n)}
               meta={uf ? nomeUf : `${estadosComDados} ${estadosComDados === 1 ? 'estado' : 'estados'} com dados`} />
             <KpiCard label="Score médio" value={scopedAgg.score !== null ? formatNumber(scopedAgg.score) : '—'} unit={scopedAgg.score !== null ? '/ 3' : undefined}
@@ -338,6 +362,8 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
               meta={pctNivel3 !== null ? 'Definido, Gerenciado Quant. ou Otimizado' : '—'} />
             <KpiCard label="Dimensão mais baixa" value={dimensaoMaisBaixa ? <span className="mg-row" style={{ gap: 6 }}><DimensionTag dimension={dimensaoMaisBaixa} short /></span> : '—'}
               meta={dimensaoMaisBaixa && scopedAgg.dims ? `${formatNumber(scopedAgg.dims[dimensaoMaisBaixa])} / 3` : '—'} />
+            <KpiCard label="Usam IA sem governança" value={iaUso && iaUso.pct !== null ? `${formatNumber(iaUso.pct, 0)}%` : '—'}
+              meta={iaUso && iaUso.pct !== null ? 'das que usam ou desenvolvem IA estão no nível 0 ou 1' : 'menos de 5 que usam IA neste recorte'} />
           </div>
 
           {/* FILTROS — recolhidos; no celular abrem numa gaveta */}
@@ -363,10 +389,24 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
                   <button type="button" className="mg-obs-count" style={{ background: 'none', border: 0, cursor: 'pointer', textDecoration: 'underline', color: 'var(--brand)' }} onClick={clearAll}>Limpar filtros</button>
                 </>
               ) : (
-                <span className="mg-small mg-muted">Nenhum filtro aplicado. Clique num estado do mapa para filtrar a página.</span>
+                <span className="mg-small mg-muted">Nenhum filtro aplicado.</span>
               )}
+              <label className="mg-obs-inlinesel">
+                <span>Região</span>
+                <select value={filters.regiao ?? ''} onChange={(e) => handleFilterChange('regiao', e.target.value)}>
+                  <option value="">Todas</option>
+                  {(['Norte', 'Nordeste', 'Centro-Oeste', 'Sudeste', 'Sul'] as Regiao[]).map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+              </label>
+              <Segmented<'12m' | 'ano' | 'tudo'>
+                label="Período"
+                value={filters.periodo ?? 'tudo'}
+                onChange={(v) => handleFilterChange('periodo', v === 'tudo' ? '' : v)}
+                options={[{ value: '12m', label: '12 meses' }, { value: 'ano', label: 'Ano' }, { value: 'tudo', label: 'Desde o início' }]}
+              />
               <span className="mg-spacer" />
               <span className="mg-obs-count"><b>{countLabel(scopedAgg.n)}</b> {scopedAgg.n === 1 ? 'avaliação' : 'avaliações'} neste recorte</span>
+              <Button variant="secondary" size="sm" onClick={() => irPara('obs-comparar')}>Comparar com outro recorte</Button>
             </div>
 
             {filtersOpen && (
@@ -406,10 +446,12 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
           {/* MENU DE SEÇÕES */}
           <nav className="mg-obs-secnav" aria-label="Seções do observatório">
             <button type="button" onClick={() => irPara('obs-mapa')}><MapIcon size={16} aria-hidden="true" />Mapa</button>
+            <button type="button" onClick={() => irPara('obs-voce')}><UserRound size={16} aria-hidden="true" />Sua organização</button>
+            <button type="button" onClick={() => irPara('obs-ia')}><Cpu size={16} aria-hidden="true" />Uso de IA</button>
             <button type="button" onClick={() => irPara('obs-evolucao')}><Clock size={16} aria-hidden="true" />Evolução</button>
-            <button type="button" onClick={() => irPara('obs-comparativos')}><BarChart3 size={16} aria-hidden="true" />Comparativos</button>
+            <button type="button" onClick={() => irPara('obs-comparar')}><BarChart3 size={16} aria-hidden="true" />Comparativos</button>
             <button type="button" onClick={() => irPara('obs-praticas')}><Grid3x3 size={16} aria-hidden="true" />Práticas</button>
-            <button type="button" onClick={() => irPara('obs-como-ler')}><Info size={16} aria-hidden="true" />Como ler</button>
+            <button type="button" onClick={() => irPara('obs-dados')}><Database size={16} aria-hidden="true" />Sobre os dados</button>
           </nav>
 
           {/* MAPA */}
@@ -417,18 +459,26 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
             <div className="mg-obs-mhead">
               <div>
                 <p className="mg-eyebrow">Mapa interativo</p>
-                <h2 className="mg-h3" style={{ marginTop: 4 }}>Maturidade por estado</h2>
+                <h2 className="mg-h3" style={{ marginTop: 4 }}>{mapVariant === 'participacao' ? 'Participação por estado' : 'Maturidade por estado'}</h2>
               </div>
               <div className="mg-row" style={{ gap: 12, flexWrap: 'wrap' }}>
+                <Segmented<'maturidade' | 'participacao'>
+                  label="O que o mapa mostra"
+                  value={mapVariant}
+                  onChange={(v) => { setMapVariant(v); if (v === 'participacao') setMapView('map'); }}
+                  options={[{ value: 'maturidade', label: 'Maturidade' }, { value: 'participacao', label: 'Participação' }]}
+                />
+                {mapVariant === 'maturidade' && (
                 <Segmented<MapMetric>
                   label="Métrica do mapa"
                   value={mapMetric}
-                  onChange={setMapMetric}
+                  onChange={(m) => { setMapMetric(m); setMapView('table'); }}
                   options={[
                     { value: 'global', label: 'Score global', icon: Gauge },
                     ...DIMENSION_ORDER.map((id) => ({ value: id, label: DIMENSIONS[id].shortName, icon: DIMENSION_ICONS[id] })),
                   ]}
                 />
+                )}
                 <Segmented<Granularity>
                   label="Granularidade do mapa"
                   value={granularity}
@@ -447,7 +497,8 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
             )}
 
             <div className="mg-obs-mgrid">
-              <BrazilMap mode="heatmap" data={mapData} selectedUf={uf} onSelectUf={setUf} metricLabel={mapMetric === 'global' ? 'Score global' : DIMENSIONS[mapMetric].shortName} />
+              <BrazilMap mode="heatmap" data={mapData} selectedUf={uf} onSelectUf={setUf} metricLabel={mapMetric === 'global' ? 'Score global' : DIMENSIONS[mapMetric].shortName}
+                variant={mapVariant} view={mapView} onViewChange={setMapView} />
 
               <div className="mg-obs-panel" aria-live="polite">
                 {uf ? (
@@ -488,7 +539,7 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
                           {dist.map((pct, lvl) => (
                             <li key={lvl}>
                               <i style={{ background: `var(--level-${lvl})` }} />
-                              {lvl} · {LEVEL_LABELS[lvl as Level]}
+                              <span title={LEVEL_LABELS[lvl as Level]}>{lvl} · {nivelCurto(lvl as Level)}</span>
                               <b>{formatNumber(pct, 0)}%</b>
                             </li>
                           ))}
@@ -518,17 +569,29 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
             </div>
           </Card>
 
-          {/* EVOLUÇÃO */}
-          <Card id="obs-evolucao" className="mg-obs-evocard">
-            <CardHeader title={`Evolução do score médio · ${uf ? nomeUf : label}`} />
-            <CardBody>
-              <TrendChart data={monthlyData} />
-            </CardBody>
-          </Card>
+          {/* SUA ORGANIZAÇÃO × RECORTE — comparação feita só no navegador */}
+          <SuaOrganizacaoCard recorte={scopedAgg} dist={dist} recorteLabel={uf ? (nomeUf ?? uf) : label} onStart={onStartAssessment} />
+
+          {/* USO DE IA + EVOLUÇÃO */}
+          <div className="mg-grid mg-obs-pair" style={{ ['--cols-d' as string]: 'minmax(0,1fr) minmax(0,1fr)', ['--cols-t' as string]: '1fr', ['--cols-m' as string]: '1fr' }}>
+            <UsoIaCard rows={iaRows} />
+            <Card id="obs-evolucao">
+              <CardHeader title="Evolução" actions={
+                <Segmented<'score' | 'participacao'> label="Série da evolução" value={evoModo} onChange={setEvoModo}
+                  options={[{ value: 'score', label: 'Score médio' }, { value: 'participacao', label: 'Participação' }]} />
+              } />
+              <CardBody>
+                {evoModo === 'score' ? <TrendChart data={monthlyData} /> : <ParticipacaoChart data={monthlyData} />}
+              </CardBody>
+            </Card>
+          </div>
+
+          {/* COMPARAR RECORTES (A × B) */}
+          <CompararRecortesCard aggA={scopedAgg} labelA={uf ? (nomeUf ?? uf) : label} />
 
           {/* COMPARATIVOS — largura total, para o radar ter mais espaço */}
           <Card className="mg-obs-cmpcard" id="obs-comparativos">
-            <CardHeader title="Comparativos" actions={
+            <CardHeader title="Comparativos por grupo" actions={
               <Segmented<CompareTab>
                 label="Agrupar comparativos por"
                 value={compareTab}
@@ -551,12 +614,18 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
           </Card>
 
           {/* PRÁTICAS — as 45 práticas no recorte (painel_practices, k >= 5) */}
-          <Card id="obs-praticas">
-            <CardHeader title={`Práticas · ${uf ? nomeUf : label}`} />
+          <Card id="obs-praticas" className="mg-obs-blk">
+            <CardHeader title={`Práticas no recorte · ${uf ? nomeUf : label}`} />
             <CardBody>
-              <PracticesPanel stats={practices} />
+              <PracticesPanel stats={practices} fundamentais={fundamentais} />
             </CardBody>
           </Card>
+
+          {/* NORMAS + SOBRE OS DADOS */}
+          <div className="mg-grid mg-obs-pair" style={{ ['--cols-d' as string]: 'minmax(0,1fr) minmax(0,1fr)', ['--cols-t' as string]: '1fr', ['--cols-m' as string]: '1fr' }}>
+            <NormasCard stats={practices} />
+            <SobreDadosCard total={totalNacional} atualizadoEm={atualizadoEm} />
+          </div>
 
           </>
           )}
@@ -756,8 +825,9 @@ function TrendChart({ data }: { data: { mes: string; n: MaskedCount; score: numb
   const W = 500, H = 130;
   const chartTop = 10, chartBottom = 90;
   const maxN = Math.max(1, ...data.map((d) => countSortValue(d.n)));
-  const stepX = (W - 20) / (data.length - 1);
-  const x = (i: number) => 10 + i * stepX;
+  // Começa depois dos rótulos do eixo (3,0 / 0,0), para o primeiro ponto não ficar por cima deles.
+  const stepX = (W - 44) / Math.max(1, data.length - 1);
+  const x = (i: number) => 34 + i * stepX;
   const scoreY = (score: number) => chartTop + (1 - score / 3) * (chartBottom - chartTop);
 
   // Um segmento de linha por trecho contínuo de meses com score — quebra nos pontos nulos.
@@ -881,12 +951,25 @@ function ObservatorioEmFormacao({ total, byRegion, onStart }: { total: MaskedCou
 
 const NPLF_KEYS: ScoreLevel[] = ['N', 'P', 'L', 'F'];
 const PRACTICE_BY_ID = new Map(LIST_PRACTICES.map((p) => [p.id, p]));
+const NIVEIS_PRATICA = [1, 2, 3, 4, 5] as const;
+
+/** Média 0–3 → degrau da rampa (mais adotado = mais escuro). */
+function rampaDeMedia(v: number): Level {
+  if (v >= 2.5) return 0;
+  if (v >= 2) return 1;
+  if (v >= 1.5) return 2;
+  if (v >= 1) return 3;
+  if (v >= 0.5) return 4;
+  return 5;
+}
 
 /**
- * Maiores lacunas e práticas mais consolidadas do recorte, a partir das
- * respostas por prática (painel_practices). Vazio = menos de 5 avaliações.
+ * Mapa de calor (dimensão × nível), práticas fundamentais não adotadas e
+ * maiores lacunas, a partir das respostas por prática (painel_practices).
+ * Vazio = menos de 5 avaliações no recorte.
  */
-function PracticesPanel({ stats }: { stats: PracticeStat[] }) {
+function PracticesPanel({ stats, fundamentais }: { stats: PracticeStat[]; fundamentais: number | null }) {
+  const [verTodas, setVerTodas] = useState(false);
   if (stats.length === 0) {
     return (
       <p className="mg-small mg-muted">
@@ -894,51 +977,86 @@ function PracticesPanel({ stats }: { stats: PracticeStat[] }) {
       </p>
     );
   }
+  const porId = new Map(stats.map((s) => [s.id, s]));
+  const heat = DIMENSION_ORDER.map((dim) => ({
+    dim,
+    cells: NIVEIS_PRATICA.map((nivel) => {
+      const vals = LIST_PRACTICES.filter((p) => p.dimensionId === dim && p.level === nivel)
+        .map((p) => porId.get(p.id)?.media)
+        .filter((v): v is number => typeof v === 'number');
+      return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+    }),
+  }));
   const ordered = [...stats].sort((a, b) => a.media - b.media || a.id.localeCompare(b.id, 'pt-BR', { numeric: true }));
-  const lacunas = ordered.slice(0, 5);
-  const consolidadas = ordered.slice(-5).reverse();
   return (
-    <div className="mg-stack" style={{ gap: 16 }}>
-      <div className="mg-grid" style={{ ['--cols-d' as string]: 'minmax(0,1fr) minmax(0,1fr)', ['--cols-t' as string]: '1fr', ['--cols-m' as string]: '1fr', gap: 24 }}>
-        <PracticeList title="Maiores lacunas" hint="Práticas com a menor adoção média no recorte" items={lacunas} />
-        <PracticeList title="Mais consolidadas" hint="Práticas com a maior adoção média no recorte" items={consolidadas} />
+    <div className="mg-obs-pratgrid">
+      <div>
+        <p className="mg-label">Média por dimensão e nível (0 a 3)</p>
+        <div className="mg-obs-heat" role="table" aria-label="Média das práticas por dimensão e nível">
+          <div role="row" className="mg-obs-heat-row">
+            <span role="columnheader" />
+            {NIVEIS_PRATICA.map((n) => <span key={n} role="columnheader" className="mg-caption mg-muted">Nível {n}</span>)}
+          </div>
+          {heat.map((row) => (
+            <div role="row" key={row.dim} className="mg-obs-heat-row">
+              <span role="rowheader"><DimensionTag dimension={row.dim} short /></span>
+              {row.cells.map((v, i) => {
+                const lvl = v === null ? null : rampaDeMedia(v);
+                return (
+                  <span key={i} role="cell" className="mg-obs-heat-cell"
+                    style={lvl === null ? undefined : { background: `var(--level-${lvl})`, color: lvl >= 4 ? 'var(--on-level-5)' : 'var(--on-level)' }}>
+                    {v === null ? '—' : formatNumber(v)}
+                  </span>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+        <p className="mg-caption mg-muted" style={{ marginTop: 8 }}>Mais escuro = mais adotado.</p>
       </div>
-      <div className="mg-row" style={{ gap: 16, flexWrap: 'wrap' }} aria-hidden="true">
-        {NPLF_KEYS.map((k) => (
-          <span key={k} className="mg-row" style={{ gap: 6 }}>
-            <span className="mg-obs-prat-key" style={{ background: `var(--nplf-${k.toLowerCase()})` }} />
-            <span className="mg-small mg-muted">{NPLF[k].label}</span>
-          </span>
-        ))}
+      <div className="mg-stack" style={{ gap: 18 }}>
+        <div className="mg-obs-note">
+          <p className="mg-label">Práticas fundamentais não adotadas</p>
+          <p className="mg-kpi-value">{fundamentais !== null ? `${formatNumber(fundamentais, 0)}%` : '—'}</p>
+          <p className="mg-small mg-muted">das organizações marcaram Nulo em pelo menos uma prática de nível 1 (a base de cada dimensão).</p>
+        </div>
+        <div>
+          <PracticeList title={verTodas ? 'As 45 práticas (da menor para a maior adoção)' : 'Maiores lacunas'} items={verTodas ? ordered : ordered.slice(0, 3)} />
+          <Button variant="ghost" size="sm" onClick={() => setVerTodas((v) => !v)} style={{ marginTop: 8 }}>
+            {verTodas ? 'Ver só as maiores lacunas' : 'Ver as 45 práticas'}
+          </Button>
+          <div className="mg-row" style={{ gap: 14, flexWrap: 'wrap', marginTop: 8 }} aria-hidden="true">
+            {NPLF_KEYS.map((k) => (
+              <span key={k} className="mg-row" style={{ gap: 6 }}>
+                <span className="mg-obs-prat-key" style={{ background: `var(--nplf-${k.toLowerCase()})` }} />
+                <span className="mg-caption mg-muted">{NPLF[k].label}</span>
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
 }
 
-function PracticeList({ title, hint, items }: { title: string; hint: string; items: PracticeStat[] }) {
+function PracticeList({ title, items }: { title: string; items: PracticeStat[] }) {
   return (
     <div>
-      <p className="mg-label">{title}</p>
-      <p className="mg-small mg-muted" style={{ marginTop: 2, marginBottom: 12 }}>{hint}</p>
+      <p className="mg-label" style={{ marginBottom: 10 }}>{title}</p>
       <ol className="mg-obs-prat">
         {items.map((s) => {
           const practice = PRACTICE_BY_ID.get(s.id);
           const resumo = NPLF_KEYS.map((k) => `${NPLF[k].label} ${Math.round(s.pct[k])}%`).join(', ');
           return (
             <li key={s.id}>
-              <div className="mg-row" style={{ justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-                <span className="mg-small" style={{ minWidth: 0 }}>
-                  <span className="mg-obs-prat-id">{s.id}</span> {practice?.name ?? s.id}
-                </span>
+              <div className="mg-obs-prat-head">
+                <span className="mg-small"><span className="mg-obs-prat-id">{s.id}</span> {practice?.name ?? s.id}</span>
                 <span className="mg-obs-prat-media">{formatNumber(s.media)}</span>
               </div>
-              <div className="mg-row" style={{ gap: 8, marginTop: 6 }}>
-                {practice && <DimensionTag dimension={practice.dimensionId} short />}
-                <div className="mg-obs-prat-bar" role="img" aria-label={`Respostas: ${resumo}`}>
-                  {NPLF_KEYS.map((k) => (
-                    <span key={k} style={{ width: `${s.pct[k]}%`, background: `var(--nplf-${k.toLowerCase()})` }} />
-                  ))}
-                </div>
+              <div className="mg-obs-prat-bar" role="img" aria-label={`Respostas: ${resumo}`} style={{ marginTop: 6 }}>
+                {NPLF_KEYS.map((k) => (
+                  <span key={k} style={{ width: `${s.pct[k]}%`, background: `var(--nplf-${k.toLowerCase()})` }} />
+                ))}
               </div>
             </li>
           );
@@ -948,7 +1066,296 @@ function PracticeList({ title, hint, items }: { title: string; hint: string; ite
   );
 }
 
+// ===== Sua organização × recorte (só no navegador) =====
+
+function isRespostas(v: unknown): v is Record<string, ScoreLevel> {
+  if (!v || typeof v !== 'object') return false;
+  return LIST_PRACTICES.every((p) => {
+    const a = (v as Record<string, unknown>)[p.id];
+    return a === 'N' || a === 'P' || a === 'L' || a === 'F';
+  });
+}
+
+/**
+ * A avaliação completa mais recente feita NESTE navegador (App.tsx guarda em
+ * localStorage como mmgia_session_<código>). Nada sai do navegador.
+ */
+function lerMinhaAvaliacao(): Record<string, ScoreLevel> | null {
+  try {
+    let melhor: Record<string, ScoreLevel> | null = null;
+    let melhorEm = -1;
+    for (let i = 0; i < localStorage.length; i++) {
+      const chave = localStorage.key(i);
+      if (!chave || !chave.startsWith('mmgia_session_')) continue;
+      const bruto: unknown = JSON.parse(localStorage.getItem(chave) ?? 'null');
+      if (!bruto || typeof bruto !== 'object') continue;
+      const reg = bruto as { answers?: unknown; savedAt?: unknown };
+      if (!isRespostas(reg.answers)) continue;
+      const em = typeof reg.savedAt === 'number' ? reg.savedAt : 0;
+      if (em > melhorEm) { melhor = reg.answers; melhorEm = em; }
+    }
+    return melhor;
+  } catch {
+    return null;
+  }
+}
+
+function SuaOrganizacaoCard({ recorte, dist, recorteLabel, onStart }: { recorte: Agg; dist: number[] | null; recorteLabel: string; onStart?: () => void }) {
+  const minhas = useMemo(lerMinhaAvaliacao, []);
+  const minhasDims = minhas ? getAllDimensionScores(minhas) : null;
+  const meuScore = minhas ? getGlobalScore(minhas) : null;
+  const meuNivel = meuScore !== null ? getMaturityLevel(meuScore).num : null;
+  const abaixo = dist && meuNivel !== null ? dist.slice(0, meuNivel).reduce((a, b) => a + b, 0) : null;
+  const maiorDist = minhasDims && recorte.dims
+    ? DIMENSION_ORDER.map((id) => ({ id, d: minhasDims[id] - recorte.dims![id] })).reduce((a, b) => (Math.abs(b.d) > Math.abs(a.d) ? b : a))
+    : null;
+
+  return (
+    <Card id="obs-voce" className="mg-obs-blk">
+      <CardHeader title="Sua organização × o recorte" actions={
+        <span className="mg-badge mg-badge--outline"><Lock size={14} aria-hidden="true" />Calculado no seu navegador · nada é enviado</span>
+      } />
+      <CardBody>
+        {!minhas || !minhasDims || meuScore === null ? (
+          <div className="mg-row" style={{ gap: 16, flexWrap: 'wrap', justifyContent: 'space-between' }}>
+            <p className="mg-small mg-muted" style={{ maxWidth: '62ch' }}>
+              Conclua uma avaliação neste navegador para comparar sua organização com o recorte. A comparação acontece aqui,
+              sem enviar suas respostas.
+            </p>
+            {onStart && <Button variant="primary" onClick={onStart}>Fazer a avaliação</Button>}
+          </div>
+        ) : (
+          <div className="mg-obs-voce">
+            <div className="mg-stack" style={{ gap: 14 }}>
+              {DIMENSION_ORDER.map((id) => {
+                const rec = recorte.dims ? recorte.dims[id] : null;
+                const voce = minhasDims[id];
+                return (
+                  <div key={id} className="mg-obs-cbar">
+                    <DimensionTag dimension={id} short />
+                    <div className="mg-obs-cbar-track" role="img"
+                      aria-label={`${DIMENSIONS[id].shortName}: você ${formatNumber(voce)}, recorte ${rec !== null ? formatNumber(rec) : 'sem média'}`}>
+                      {rec !== null && <span className="mg-obs-cbar-fill" style={{ width: `${(rec / 3) * 100}%` }} />}
+                      <i className="mg-obs-cbar-meta" aria-hidden="true" />
+                      <i className="mg-obs-cbar-you" style={{ left: `${(voce / 3) * 100}%` }} aria-hidden="true" />
+                    </div>
+                    <span className="mg-small mg-obs-cbar-v">Você <b>{formatNumber(voce)}</b> · {rec !== null ? formatNumber(rec) : '—'}</span>
+                  </div>
+                );
+              })}
+              <div className="mg-row mg-caption mg-muted" style={{ gap: 18, flexWrap: 'wrap' }}>
+                <span className="mg-row" style={{ gap: 6 }}><i className="mg-obs-key-fill" />Média do recorte</span>
+                <span className="mg-row" style={{ gap: 6 }}><i className="mg-obs-key-you" />Sua organização</span>
+                <span className="mg-row" style={{ gap: 6 }}><i className="mg-obs-key-meta" />Meta do nível 3 (1,50)</span>
+              </div>
+            </div>
+            <div className="mg-obs-note">
+              <p className="mg-label">Sua posição</p>
+              <p className="mg-kpi-value">{formatNumber(meuScore)} <small>/ 3</small></p>
+              <p className="mg-small">Nível {meuNivel} · {LEVEL_LABELS[meuNivel as Level]}</p>
+              {abaixo !== null ? (
+                <p className="mg-small"><b>{formatNumber(abaixo, 0)}%</b> das organizações deste recorte ({recorteLabel}) estão em nível abaixo do seu.</p>
+              ) : (
+                <p className="mg-small mg-muted">A posição no recorte aparece quando ele tem 5 ou mais avaliações.</p>
+              )}
+              {maiorDist && (
+                <p className="mg-small mg-muted">Maior distância para o recorte: {DIMENSIONS[maiorDist.id].shortName} ({maiorDist.d >= 0 ? '+' : ''}{formatNumber(maiorDist.d)}).</p>
+              )}
+            </div>
+          </div>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+// ===== Uso de IA × governança =====
+
+function UsoIaCard({ rows }: { rows: IaGovernanca[] }) {
+  const porGrupo = new Map(rows.map((r) => [r.grupo, r]));
+  const uso = porGrupo.get('usa_ou_desenvolve');
+  return (
+    <Card id="obs-ia">
+      <CardHeader title="Uso de IA × governança" />
+      <CardBody>
+        <p className="mg-small mg-muted">Organizações nos níveis 0 e 1 (sem governança estruturada), por relação com IA.</p>
+        <div className="mg-stack" style={{ gap: 12, marginTop: 14 }}>
+          {RELACOES_IA.map((r) => {
+            const g = porGrupo.get(r.id);
+            const pct = g?.pct ?? null;
+            return (
+              <div key={r.id} className="mg-obs-iarow">
+                <span className="mg-small">{r.label}</span>
+                <div className="mg-obs-cbar-track"><span className="mg-obs-cbar-fill" style={{ width: `${pct ?? 0}%`, background: 'var(--level-1)' }} /></div>
+                <b className="mg-small mg-num" style={{ textAlign: 'right' }}>{pct !== null ? `${formatNumber(pct, 0)}%` : '—'}</b>
+              </div>
+            );
+          })}
+        </div>
+        {uso && uso.pct !== null ? (
+          <div style={{ marginTop: 16 }}>
+            <Banner tone="attention" title="Risco de uso não supervisionado">
+              {formatNumber(uso.pct, 0)}% das organizações que já usam IA ainda não têm práticas básicas de governança.
+            </Banner>
+          </div>
+        ) : (
+          <p className="mg-caption mg-muted" style={{ marginTop: 12 }}>Cada grupo precisa de 5 ou mais avaliações para ter percentual.</p>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+// ===== Participação no tempo =====
+
+function ParticipacaoChart({ data }: { data: { mes: string; n: MaskedCount; score: number | null }[] }) {
+  if (data.length === 0 || data.every((d) => d.n === 0)) {
+    return <p className="mg-small mg-muted">Sem avaliações nos últimos 12 meses para este recorte.</p>;
+  }
+  const max = Math.max(1, ...data.map((d) => countSortValue(d.n)));
+  return (
+    <div className="mg-obs-partchart" role="img" aria-label={`Avaliações por mês: ${data.map((d) => `${d.mes} ${countLabel(d.n)}`).join(', ')}`}>
+      {data.map((d) => (
+        <div key={d.mes} className="mg-obs-partcol">
+          <span className="mg-caption mg-num">{d.n === 0 ? '' : countLabel(d.n)}</span>
+          <i style={{ height: `${(countSortValue(d.n) / max) * 100}%` }} />
+          <span className="mg-caption mg-muted">{d.mes.split('/')[0]}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ===== Comparar recortes (A × B) =====
+
+function CompararRecortesCard({ aggA, labelA }: { aggA: Agg; labelA: string }) {
+  const [b, setB] = useState<ObsFilters>({});
+  const [aggB, setAggB] = useState<Agg>({ n: 0, score: null, level: null, dims: null });
+  useEffect(() => { fetchAggregate(b).then(setAggB); }, [JSON.stringify(b)]);
+  const labelB = recorteLabel(b) + (b.regiao ? ` · ${b.regiao}` : '');
+  const setCampo = (k: 'setor' | 'porte' | 'regiao', v: string) => setB((x) => {
+    const n = { ...x };
+    if (v) (n as Record<string, string>)[k] = v; else delete n[k];
+    return n;
+  });
+  return (
+    <Card id="obs-comparar" className="mg-obs-blk">
+      <CardHeader title="Comparar recortes" />
+      <CardBody>
+        <div className="mg-obs-cmpctl">
+          <span className="mg-small"><b>A:</b> {labelA}</span>
+          <span className="mg-small mg-muted">×</span>
+          <span className="mg-small"><b>B:</b></span>
+          <label className="mg-obs-inlinesel"><span>Setor</span>
+            <select value={b.setor ?? ''} onChange={(e) => setCampo('setor', e.target.value)}>
+              <option value="">Todos</option>
+              {SETORES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </select>
+          </label>
+          <label className="mg-obs-inlinesel"><span>Porte</span>
+            <select value={b.porte ?? ''} onChange={(e) => setCampo('porte', e.target.value)}>
+              <option value="">Todos</option>
+              {PORTES.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+          </label>
+          <label className="mg-obs-inlinesel"><span>Região</span>
+            <select value={b.regiao ?? ''} onChange={(e) => setCampo('regiao', e.target.value)}>
+              <option value="">Todas</option>
+              {(['Norte', 'Nordeste', 'Centro-Oeste', 'Sudeste', 'Sul'] as Regiao[]).map((r) => <option key={r} value={r}>{r}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="mg-stack" style={{ gap: 14, marginTop: 18 }}>
+          {DIMENSION_ORDER.map((id) => {
+            const va = aggA.dims ? aggA.dims[id] : null;
+            const vb = aggB.dims ? aggB.dims[id] : null;
+            return (
+              <div key={id} className="mg-obs-cbar">
+                <DimensionTag dimension={id} short />
+                <div className="mg-stack" style={{ gap: 4 }}>
+                  <div className="mg-obs-cbar-track"><span className="mg-obs-cbar-fill" style={{ width: `${((va ?? 0) / 3) * 100}%` }} /><i className="mg-obs-cbar-meta" aria-hidden="true" /></div>
+                  <div className="mg-obs-cbar-track"><span className="mg-obs-cbar-fill" style={{ width: `${((vb ?? 0) / 3) * 100}%`, background: 'var(--level-4)' }} /><i className="mg-obs-cbar-meta" aria-hidden="true" /></div>
+                </div>
+                <span className="mg-small mg-obs-cbar-v">A <b>{va !== null ? formatNumber(va) : '—'}</b> · B <b>{vb !== null ? formatNumber(vb) : '—'}</b></span>
+              </div>
+            );
+          })}
+        </div>
+        <div className="mg-row mg-caption mg-muted" style={{ gap: 18, flexWrap: 'wrap', marginTop: 14 }}>
+          <span className="mg-row" style={{ gap: 6 }}><i className="mg-obs-key-fill" />A: {labelA} · {evaluationsLabel(aggA.n)}</span>
+          <span className="mg-row" style={{ gap: 6 }}><i className="mg-obs-key-fill" style={{ background: 'var(--level-4)' }} />B: {labelB} · {evaluationsLabel(aggB.n)}</span>
+          <span>Cada lado precisa de 5 ou mais avaliações para ter média.</span>
+        </div>
+      </CardBody>
+    </Card>
+  );
+}
+
+// ===== Práticas ligadas a cada norma =====
+
+function NormasCard({ stats }: { stats: PracticeStat[] }) {
+  const [refs, setRefs] = useState<LegalRefsByPractice>({});
+  useEffect(() => { fetchPublicLegalRefs().then(setRefs); }, []);
+  const porId = new Map(stats.map((s) => [s.id, s.media]));
+  const normas = new Map<string, number[]>();
+  for (const [pid, lista] of Object.entries(refs)) {
+    const m = porId.get(pid);
+    if (m === undefined) continue;
+    for (const r of new Set(lista.map((x) => x.norma))) {
+      normas.set(r, [...(normas.get(r) ?? []), m]);
+    }
+  }
+  const linhas = [...normas.entries()]
+    .map(([nome, vals]) => ({ nome, v: vals.reduce((a, b) => a + b, 0) / vals.length, n: vals.length }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  return (
+    <Card>
+      <CardHeader title="Práticas ligadas a cada norma" />
+      <CardBody>
+        {linhas.length === 0 ? (
+          <p className="mg-small mg-muted">Aparece quando o recorte tem 5 ou mais avaliações.</p>
+        ) : (
+          <div className="mg-stack" style={{ gap: 12 }}>
+            {linhas.map((l) => (
+              <div key={l.nome} className="mg-obs-iarow">
+                <span className="mg-small" style={{ fontWeight: 600 }}>{l.nome} <span className="mg-caption mg-muted">({l.n})</span></span>
+                <div className="mg-obs-cbar-track"><span className="mg-obs-cbar-fill" style={{ width: `${(l.v / 3) * 100}%` }} /><i className="mg-obs-cbar-meta" aria-hidden="true" /></div>
+                <b className="mg-small mg-num" style={{ textAlign: 'right' }}>{formatNumber(l.v)}</b>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="mg-caption mg-muted" style={{ marginTop: 12 }}>Média das práticas que a base legal associa a cada norma (entre parênteses, quantas). Não indica conformidade legal.</p>
+      </CardBody>
+    </Card>
+  );
+}
+
+// ===== Sobre os dados =====
+
+function SobreDadosCard({ total, atualizadoEm }: { total: MaskedCount; atualizadoEm: string }) {
+  return (
+    <Card id="obs-dados">
+      <CardHeader title="Sobre os dados" />
+      <CardBody>
+        <dl className="mg-obs-dl">
+          <dt>Avaliações</dt><dd>{countLabel(total)} (todas com as 45 práticas respondidas)</dd>
+          <dt>Atualização</dt><dd>{atualizadoEm}</dd>
+          <dt>Metodologia</dt><dd>MMGIA, taxonomia v2 · notas recalculadas no servidor</dd>
+          <dt>Sigilo</dt><dd>Nenhuma média com menos de 5 avaliações; contagens exatas</dd>
+          <dt>Natureza</dt><dd>Autoavaliação: não constitui certificação</dd>
+        </dl>
+      </CardBody>
+    </Card>
+  );
+}
+
 // ===== Funções auxiliares locais =====
+
+/** Nome do nível para espaços estreitos (o 4 é longo demais e quebra a linha). */
+function nivelCurto(l: Level): string {
+  return l === 4 ? 'Ger. Quant.' : LEVEL_LABELS[l];
+}
 
 function levelRangeLabel(lvl: Level): string {
   const ranges: Record<Level, string> = { 0: '< 0,50', 1: '0,50–0,99', 2: '1,00–1,49', 3: '1,50–1,99', 4: '2,00–2,49', 5: '≥ 2,50' };

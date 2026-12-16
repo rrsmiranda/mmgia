@@ -69,7 +69,7 @@ export default function App() {
     if (metadata.code && Object.keys(answers).length > 0) {
       localStorage.setItem(
         `mmgia_session_${metadata.code}`,
-        JSON.stringify({ answers, metadata })
+        JSON.stringify({ answers, metadata, savedAt: Date.now() })
       );
     }
   }, [answers, metadata]);

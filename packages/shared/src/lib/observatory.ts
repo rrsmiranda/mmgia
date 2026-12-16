@@ -26,6 +26,10 @@ export interface ObsFilters {
   relacaoIA?: RelacaoIA;
   porte?: string;
   uf?: string;
+  /** Região (Norte, Nordeste…) — filtro do Observatório v3 (migration 014). */
+  regiao?: Regiao;
+  /** Período: '12m' (últimos 12 meses), 'ano' (ano corrente); vazio = desde o início. */
+  periodo?: '12m' | 'ano';
 }
 
 /**

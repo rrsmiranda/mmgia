@@ -30,6 +30,24 @@ interface BrazilMapProps {
   onSelectUf?: (uf: string | null) => void;
   /** Nome da métrica ativa, para o aria-label e o balão ("Score global" ou o nome curto de uma dimensão). */
   metricLabel?: string;
+  /** 'maturidade' (padrão): cor pelo nível. 'participacao': cor pela quantidade de avaliações. */
+  variant?: 'maturidade' | 'participacao';
+  /** Mapa ou tabela controlados pela página (sem isso, o próprio componente alterna). */
+  view?: 'map' | 'table';
+  onViewChange?: (view: 'map' | 'table') => void;
+}
+
+/** Faixas de participação (quantas avaliações), da mais clara para a mais escura da rampa. */
+const PART_FAIXAS: { min: number; max: number | null; label: string; level: Level }[] = [
+  { min: 1, max: 4, label: '1 a 4', level: 5 },
+  { min: 5, max: 19, label: '5 a 19', level: 3 },
+  { min: 20, max: 99, label: '20 a 99', level: 1 },
+  { min: 100, max: null, label: '100 ou mais', level: 0 },
+];
+function partLevel(n: MaskedCount): Level | null {
+  if (n === null) return 5; // de 1 a 4 (mascarada)
+  const f = PART_FAIXAS.find((x) => n >= x.min && (x.max === null || n <= x.max));
+  return f ? f.level : null;
 }
 
 /** Estados geograficamente pequenos — ganham atalho porque são difíceis de clicar no mapa. */
@@ -48,15 +66,22 @@ interface TableRow {
 
 type SortKey = 'uf' | 'regiao' | 'n' | 'score';
 
-export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, metricLabel = 'Score global' }: BrazilMapProps) {
+export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, metricLabel = 'Score global', variant = 'maturidade', view, onViewChange }: BrazilMapProps) {
   const isHeatmap = mode === 'heatmap';
+  const isPart = isHeatmap && variant === 'participacao';
   const prefersReducedMotion = useReducedMotion();
 
   const [hoveredUf, setHoveredUf] = useState<string | null>(null);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
   const [adjustedPos, setAdjustedPos] = useState({ x: 0, y: 0 });
   const [highlightLevel, setHighlightLevel] = useState<Level | null>(null);
-  const [showTable, setShowTable] = useState(false);
+  const [showTableLocal, setShowTableLocal] = useState(false);
+  const showTable = view ? view === 'table' : showTableLocal;
+  const toggleView = () => {
+    const next = !showTable;
+    if (onViewChange) onViewChange(next ? 'table' : 'map');
+    else setShowTableLocal(next);
+  };
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'score', dir: 'desc' });
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -115,6 +140,10 @@ export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, m
   const fillFor = (uf: string): string => {
     if (!isHeatmap) return selectedUf === uf ? 'var(--brand)' : hoveredUf === uf ? 'var(--brand-soft)' : 'var(--surface-deep)';
     const agg = data?.[uf];
+    if (isPart) {
+      const lvl = agg ? partLevel(agg.n) : null;
+      return lvl === null ? 'url(#obs-hatch)' : `var(--level-${lvl})`;
+    }
     if (!agg || agg.score === null || agg.level === null) return 'url(#obs-hatch)';
     return `var(--level-${agg.level})`;
   };
@@ -128,7 +157,7 @@ export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, m
 
   const opacityFor = (uf: string): number => {
     if (selectedUf && selectedUf !== uf) return 0.45;
-    if (!selectedUf && highlightLevel !== null) {
+    if (!selectedUf && highlightLevel !== null && !isPart) {
       const agg = data?.[uf];
       if (!agg || agg.level !== highlightLevel) return 0.3;
     }
@@ -138,7 +167,8 @@ export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, m
   const ariaLabelFor = (uf: string, nome: string): string => {
     if (!isHeatmap) return `${nome}${selectedUf === uf ? ' (selecionado)' : ''}`;
     const agg = data?.[uf];
-    if (!agg || agg.score === null || agg.level === null) return `${nome}: dados insuficientes`;
+    if (isPart) return `${nome}: ${agg && agg.n !== 0 ? evaluationsLabel(agg.n) : 'nenhuma avaliação'}`;
+    if (!agg || agg.score === null || agg.level === null) return `${nome}: sem média (menos de 5 avaliações)`;
     return `${nome}: ${formatNumber(agg.score)}, nível ${agg.level}, ${evaluationsLabel(agg.n)}`;
   };
 
@@ -232,8 +262,21 @@ export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, m
               </>
             );
           }
+          if (isPart) {
+            return (
+              <>
+                <b>{nome} ({hoveredUf})</b>
+                <span>{agg && agg.n !== 0 ? evaluationsLabel(agg.n) : 'Nenhuma avaliação'} · clique para filtrar</span>
+              </>
+            );
+          }
           if (!agg || agg.score === null || agg.level === null) {
-            return <b>{nome} ({hoveredUf})</b>;
+            return (
+              <>
+                <b>{nome} ({hoveredUf})</b>
+                <span>{agg && agg.n !== 0 ? `${evaluationsLabel(agg.n)} · média a partir de 5` : 'Nenhuma avaliação'}</span>
+              </>
+            );
           }
           return (
             <>
@@ -270,13 +313,13 @@ export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, m
     { key: 'regiao', header: 'Região', width: '19%', render: (r) => r.regiao },
     { key: 'n', header: 'Avaliações', numeric: true, width: '16%', render: (r) => countLabel(r.n) },
     { key: 'score', header: 'Score', numeric: true, width: '11%', render: (r) => (r.score !== null ? formatNumber(r.score) : '—') },
-    { key: 'level', header: 'Nível', width: '21%', render: (r) => (r.level !== null ? `${r.level} · ${LEVEL_LABELS[r.level as Level]}` : '—') },
+    { key: 'level', header: 'Nível', width: '21%', render: (r) => (r.level !== null ? `${r.level} · ${r.level === 4 ? 'Ger. Quant.' : LEVEL_LABELS[r.level as Level]}` : '—') },
   ];
 
   return (
     <div className="mg-stack" style={{ gap: 16 }}>
       <div className="mg-row" style={{ justifyContent: 'flex-end' }}>
-        <Button variant="ghost" size="sm" icon={showTable ? MapIcon : Table2} onClick={() => setShowTable((v) => !v)}>
+        <Button variant="ghost" size="sm" icon={showTable ? MapIcon : Table2} onClick={toggleView}>
           {showTable ? 'Ver como mapa' : 'Ver como tabela'}
         </Button>
       </div>
@@ -307,7 +350,7 @@ export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, m
             <span className="mg-small mg-muted">Estados pequenos:</span>
             {SMALL_UF_SHORTCUTS.map((uf) => {
               const agg = data?.[uf];
-              const suficiente = agg && agg.score !== null;
+              const suficiente = agg && agg.score !== null && !isPart;
               return (
                 <button
                   key={uf}
@@ -321,6 +364,22 @@ export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, m
             })}
           </div>
 
+          {isPart ? (
+          <div className="mg-obs-legend">
+            {PART_FAIXAS.map((f) => (
+              <span key={f.label} className="mg-obs-lg">
+                <i style={{ background: `var(--level-${f.level})` }} />
+                <b>{f.label}</b>
+                <small>avaliações</small>
+              </span>
+            ))}
+            <span className="mg-obs-lg is-na">
+              <i className="hatch" />
+              <b>Nenhuma</b>
+              <small>avaliação</small>
+            </span>
+          </div>
+          ) : (
           <div className="mg-obs-legend">
             {LEVELS.map((lvl) => (
               <button
@@ -331,16 +390,17 @@ export default function BrazilMap({ mode, data, selectedUf = null, onSelectUf, m
                 onClick={() => setHighlightLevel((h) => (h === lvl ? null : lvl))}
               >
                 <i style={{ background: `var(--level-${lvl})` }} />
-                <b>{lvl} {LEVEL_LABELS[lvl]}</b>
+                <b title={LEVEL_LABELS[lvl]}>{lvl} {lvl === 4 ? 'Ger. Quant.' : LEVEL_LABELS[lvl]}</b>
                 <small>{levelRange(lvl)}</small>
               </button>
             ))}
             <span className="mg-obs-lg is-na">
               <i className="hatch" />
-              <b>Dados insuficientes</b>
+              <b>Sem média</b>
               <small>menos de 5 avaliações</small>
             </span>
           </div>
+          )}
         </>
       )}
     </div>
