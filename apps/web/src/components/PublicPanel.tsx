@@ -316,7 +316,7 @@ export default function PublicPanel({ onStartAssessment }: { onStartAssessment?:
               <Button variant="secondary" size="sm" icon={Info} onClick={() => setShowDetails(true)}>Como ler</Button>
             }
           />
-          <p className="mg-obs-meta mg-small mg-muted" style={{ marginBottom: 'var(--space-10)' }}>
+          <p className="mg-obs-meta mg-small mg-muted" style={{ marginBottom: 'var(--space-3)' }}>
             <span>{evaluationsLabel(totalNacional, 'autoavaliação')}</span>
             <span>·</span>
             <span>Atualizado em {atualizadoEm}</span>
