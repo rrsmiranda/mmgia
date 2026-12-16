@@ -514,7 +514,7 @@ exibido; edição por código funciona; nenhuma identidade coletada.
 
 ## Fase 7 [NOVA] — Frontend admin (apps/admin)
 
-App SEPARADO (`admin.governanca.tech`; o público fica em `mmgia.governanca.tech`). Estética Gentelella (sidebar escura,
+App SEPARADO (`admin.governanca.tech`; o público fica em `governancadeia.ia.br` — o antigo `mmgia.governanca.tech` redireciona; os dois servidos pela VPS, ver `infra/web/README.md`). Estética Gentelella (sidebar escura,
 topbar, KPIs, tabelas densas) com brand MMGIA. Plus Jakarta Sans + Geist Mono.
 
 ### 7.1 apps/admin/package.json

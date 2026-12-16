@@ -23,8 +23,8 @@ duas adaptações por ser uma VPS **compartilhada** com outra aplicação
   rodar dois Caddys/duas escutas em 80/443 na mesma VPS.
 - Domínios: `supabase.governanca.tech` → `2.25.149.198` (registro A, API).
   Os apps também rodam nesta VPS (desde 2026-12-16; antes, Vercel): site
-  público em **`mmgia.governanca.tech`** e admin em **`admin.governanca.tech`**,
-  registros A para a VPS, servidos pelo container `mmgia-static` atrás do
+  público em **`governancadeia.ia.br`** (o antigo `mmgia.governanca.tech`
+  redireciona) e admin em **`admin.governanca.tech`**, registros A para a VPS, servidos pelo container `mmgia-static` atrás do
   mesmo Caddy — ver `infra/web/README.md`. O domínio raiz `governanca.tech` (e `www`)
   não tem site próprio — hoje é a página "parked" da Hostinger, de propósito.
 - **Portas só em `127.0.0.1`** (desde 2026-12-12): `docker-compose.override.yml`

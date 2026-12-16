@@ -3,7 +3,8 @@
 # Roda no container "mmgia-static" (docker-compose.yml ao lado), na rede
 # inji_web, sem porta pública. O Caddy da frente (/root/inji/Caddyfile, do
 # Inji) cuida do HTTPS e repassa:
-#   mmgia.governanca.tech  -> mmgia-static:8081  (/srv/mmgia/web)
+#   governancadeia.ia.br   -> mmgia-static:8081  (/srv/mmgia/web)
+#   (www.governancadeia.ia.br e mmgia.governanca.tech: 301 no Caddy da frente)
 #   admin.governanca.tech  -> mmgia-static:8082  (/srv/mmgia/admin)
 # Os arquivos chegam por rsync do GitHub Actions (.github/workflows/ci.yml).
 {
@@ -20,8 +21,7 @@
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
-		# Report-Only até validar todas as telas no navegador; depois vira Content-Security-Policy.
-		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdngovbr-ds.estaleiro.serpro.gov.br; font-src 'self' data: https://fonts.gstatic.com https://cdngovbr-ds.estaleiro.serpro.gov.br; img-src 'self' data: blob:; connect-src 'self' https://supabase.governanca.tech wss://supabase.governanca.tech; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdngovbr-ds.estaleiro.serpro.gov.br; font-src 'self' data: https://fonts.gstatic.com https://cdngovbr-ds.estaleiro.serpro.gov.br; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://supabase.governanca.tech wss://supabase.governanca.tech; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		-Server
 	}
 

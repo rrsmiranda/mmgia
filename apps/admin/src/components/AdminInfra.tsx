@@ -20,18 +20,18 @@ const FLOWS: { title: string; text: string }[] = [
   { title: 'Esqueceu a senha', text: 'O Auth envia o link pelo Resend. O link abre o painel admin direto na tela de nova senha.' },
   { title: 'Consulta e exportação', text: 'O admin vê e exporta dados das avaliações em PDF, Excel, CSV ou JSON, sempre sem colunas de identidade. Os arquivos são gerados no próprio navegador.' },
   { title: 'Backup diário', text: 'Às 00:30 o servidor faz o pg_dump do banco inteiro, guarda 14 dias na VPS e envia uma cópia para o Cloudflare R2, que guarda 60 dias. A restauração foi testada.' },
-  { title: 'Publicação', text: 'Um push na branch main do GitHub publica o site em produção na Vercel. Outras branches geram uma prévia.' },
+  { title: 'Publicação', text: 'Os dois apps são arquivos estáticos servidos pela própria VPS. A versão nova é enviada por uma chave de deploy que só consegue gravar na pasta dos sites.' },
 ];
 
 const PIECES: { piece: string; where: string; purpose: string }[] = [
-  { piece: 'Site público', where: 'Vercel · mmgia.governanca.tech', purpose: 'Avaliação, resultado, painel público, metodologia' },
-  { piece: 'Painel admin', where: 'Vercel · admin.governanca.tech', purpose: 'Gestão de dados, aprovação de contas, base legal, exportações' },
+  { piece: 'Site público', where: 'VPS · governancadeia.ia.br', purpose: 'Avaliação, resultado, painel público, metodologia' },
+  { piece: 'Painel admin', where: 'VPS · admin.governanca.tech', purpose: 'Gestão de dados, aprovação de contas, base legal, exportações' },
   { piece: 'Supabase (Auth, API, Realtime, Storage, Studio)', where: 'VPS Hostinger, em Docker', purpose: 'Login dos admins e API que os dois apps usam' },
   { piece: 'PostgreSQL', where: 'VPS Hostinger, em Docker', purpose: 'Avaliações anônimas, contas admin, base legal' },
-  { piece: 'Caddy', where: 'VPS Hostinger', purpose: 'HTTPS de supabase.governanca.tech' },
+  { piece: 'Caddy', where: 'VPS Hostinger', purpose: 'HTTPS do site, do admin e da API; o endereço antigo do site redireciona para o novo' },
   { piece: 'E-mail', where: 'Resend', purpose: 'Confirmação de pedido de acesso e nova senha' },
   { piece: 'Backup', where: 'VPS (14 dias) + Cloudflare R2 (60 dias)', purpose: 'Cópia diária do banco inteiro' },
-  { piece: 'DNS', where: 'Hostinger', purpose: 'Aponta os domínios para a Vercel, a VPS e o Resend' },
+  { piece: 'DNS', where: 'Registro.br e Hostinger', purpose: 'Aponta os domínios para a VPS e o Resend' },
   { piece: 'Código', where: 'GitHub', purpose: 'Repositório único (monorepo) dos dois apps' },
 ];
 
@@ -47,7 +47,7 @@ export default function AdminInfra() {
       <figure className="mg-infra-figure" style={{ marginTop: 24 }}>
         <Card>
           <div className="mg-infra-scroller">
-        <svg className="mg-infra-svg" viewBox="0 0 1400 790" role="img" aria-label="Arquitetura do MMGIA: usuários acessam o site público e o painel admin na Vercel; ambos falam por HTTPS com o Supabase numa VPS da Hostinger, onde o PostgreSQL separa o mundo público anônimo do mundo admin; o login envia e-mails pelo Resend e o banco é copiado todo dia para o Cloudflare R2.">
+        <svg className="mg-infra-svg" viewBox="0 0 1400 790" role="img" aria-label="Arquitetura do MMGIA: usuários acessam o site público e o painel admin, servidos como arquivos estáticos pela VPS; ambos falam por HTTPS com o Supabase numa VPS da Hostinger, onde o PostgreSQL separa o mundo público anônimo do mundo admin; o login envia e-mails pelo Resend e o banco é copiado todo dia para o Cloudflare R2.">
                 <defs>
                   <marker id="mg-infra-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                     <path d="M0,0 L10,5 L0,10 z" className="mg-infra-head"/>
@@ -64,8 +64,8 @@ export default function AdminInfra() {
 
                 <rect className="mg-infra-box" x="526" y="26" width="364" height="88" rx="10"/>
                 <text className="mg-infra-t-title" x="542" y="50">DNS · Hostinger</text>
-                <text className="mg-infra-t-mono" x="542" y="70">mmgia, admin → Vercel</text>
-                <text className="mg-infra-t-mono" x="542" y="86">supabase → VPS</text>
+                <text className="mg-infra-t-mono" x="542" y="70">site, admin, supabase → VPS</text>
+                <text className="mg-infra-t-mono" x="542" y="86">governancadeia.ia.br · Registro.br</text>
                 <text className="mg-infra-t-mono" x="542" y="102">DKIM · SPF · DMARC → Resend</text>
                 <text className="mg-infra-t" x="874" y="70" textAnchor="end">governanca.tech (raiz)</text>
                 <text className="mg-infra-t" x="874" y="86" textAnchor="end">ainda sem site</text>
@@ -74,7 +74,7 @@ export default function AdminInfra() {
                 <rect className="mg-infra-zone" x="20" y="130" width="190" height="430" rx="14"/>
                 <text className="mg-infra-t-zone" x="36" y="156">USUÁRIOS</text>
                 <rect className="mg-infra-zone" x="230" y="130" width="250" height="430" rx="14"/>
-                <text className="mg-infra-t-zone" x="246" y="156">VERCEL</text>
+                <text className="mg-infra-t-zone" x="246" y="156">APPS · MESMA VPS</text>
                 <rect className="mg-infra-zone" x="510" y="130" width="590" height="640" rx="14"/>
                 <text className="mg-infra-t-zone" x="526" y="156">VPS · HOSTINGER · UBUNTU</text>
                 <text className="mg-infra-t" x="1084" y="156" textAnchor="end">divide o servidor com outra aplicação, isolada</text>
@@ -102,7 +102,7 @@ export default function AdminInfra() {
                 {/* Apps */}
                 <rect className="mg-infra-box" x="246" y="170" width="218" height="150" rx="10"/>
                 <text className="mg-infra-t-title" x="262" y="195">Site público</text>
-                <text className="mg-infra-t-mono" x="262" y="214">mmgia.governanca.tech</text>
+                <text className="mg-infra-t-mono" x="262" y="214">governancadeia.ia.br</text>
                 <text className="mg-infra-t" x="262" y="238">8 telas · React + Vite</text>
                 <text className="mg-infra-t" x="262" y="256">score calculado no navegador</text>
                 <text className="mg-infra-t" x="262" y="274">nenhum dado de identidade</text>
